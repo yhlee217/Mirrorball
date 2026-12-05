@@ -179,6 +179,15 @@ def content_snapshot(data: dict) -> dict:
     snap = {**lang(data), "booking_url": data.get("booking_url", ""), "instagram": data.get("instagram", "")}
     if isinstance(data.get("en"), dict):
         snap["en"] = lang(data["en"])
+    # 고칠 수 없는 칸 — 앱의 '내용 고치기'가 손님 화면과 같은 모양으로 그릴 때만 쓴다(사진은 앱 보안 정책상 그리지 않는다)
+    en = data.get("en") if isinstance(data.get("en"), dict) else {}
+    snap["view"] = {
+        "display_name": data.get("display_name", ""), "korean_name": data.get("korean_name", ""),
+        "role": data.get("role", ""), "salon": data.get("salon", ""),
+        "portfolio_labels": list(data.get("portfolio_labels") or []),
+        "en": {"role": en.get("role", ""), "salon": en.get("salon", ""),
+               "portfolio_labels": list(en.get("portfolio_labels") or [])},
+    }
     return snap
 
 

@@ -584,23 +584,80 @@ a.site-act{text-decoration:none}
   box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s ease}
 .site-sw.on{background:var(--accent)}
 .site-sw.on::after{left:21px}
-/* 내용 고치기(/site/content) — 칸마다 카드, 목록은 줄마다 위 · 아래 · 지우기 */
-.ce-card{padding:2px 15px 14px}
-.ce-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.5px;padding:12px 0 8px}
+/* 내용 고치기(/site/content) — 손님 화면(templates/profile.html.j2)과 같은 모양 · 순서로 그리고 점선 칸만 그 자리에서 고친다
+   (12.5 운영자 요청). 글자 크기 · 간격 · 색은 프로필 템플릿 값을 그대로 옮겼다 — 템플릿을 바꾸면 여기도 */
+.pe-top{position:sticky;top:0;z-index:5;background:var(--paper);padding:2px 0 10px;margin-bottom:6px}
+.pe-tabs{display:flex;gap:6px}
+.pe-tabs button{flex:1;min-height:40px;border-radius:11px;border:1px solid var(--line);background:var(--paper);color:var(--accent-d);
+  font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
+.pe-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pe-n{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:800;color:var(--gold-ink);background:#F2EAD8;border-radius:20px;padding:0 7px}
+.pe-hint{font-size:12px;color:var(--muted);margin-top:7px;text-align:center;line-height:1.5}
+.pe-wrap{--pm:#8C8479;--pserif:'Cormorant Garamond',Georgia,'Times New Roman',serif;margin:0 -18px;background:#FCFAF6;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);line-height:1.75;color:var(--ink)}
+.pe-in{display:block;width:calc(100% + 14px);margin:0 -7px;padding:3px 6px;font:inherit;color:inherit;letter-spacing:inherit;
+  background:transparent;border:1px dashed #D5CABB;border-radius:8px;resize:none;overflow:hidden;line-height:inherit}
+.pe-in:focus{outline:none;background:#fff;border:1px solid var(--accent);box-shadow:0 0 0 3px rgba(110,91,71,.12)}
+.pe-in::placeholder{color:#C2B8AA}
+.pe-h{padding:40px 24px 30px;text-align:center;border-bottom:1px solid var(--line)}
+.pe-ava{width:104px;height:104px;border-radius:50%;margin:0 auto 18px;background:var(--soft);display:flex;align-items:center;
+  justify-content:center;font-family:var(--pserif);font-size:38px;color:var(--accent);border:1px solid var(--line)}
+.pe-wrap h1{font-family:var(--pserif);font-size:36px;font-weight:600;margin:0;letter-spacing:.5px;line-height:1.25}
+.pe-ko{font-size:15px;color:var(--pm);margin:2px 0 12px;letter-spacing:3px}
+.pe-role{font-size:15px;font-weight:600;color:var(--accent)}
+.pe-salon{font-size:14px;color:var(--pm);margin-top:2px}
+.pe-mark{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px}
+.pe-mark:empty{margin-top:0}
+.pe-tagline{margin-top:8px;font-size:15px;line-height:1.7;text-align:center}
+.pe-cta{display:flex;gap:10px;padding:22px 24px 4px}
+.pe-btn{flex:1;text-align:center;padding:13px 10px;border-radius:12px;font-size:15px;font-weight:600}
+.pe-btn.pri{background:var(--accent);color:#fff}
+.pe-btn.ghost{background:var(--soft);color:var(--accent-d)}
+.pe-links{display:grid;gap:6px;padding:10px 24px 0}
+.pe-links label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--pm);white-space:nowrap}
+.pe-links input{flex:1;min-width:0;font:inherit;font-size:13px;font-weight:500;color:var(--ink);border:1px dashed #D5CABB;border-radius:8px;
+  background:transparent;padding:6px 8px}
+.pe-links input:focus{outline:none;background:#fff;border:1px solid var(--accent)}
+.pe-dm{text-align:center;font-size:13px;color:var(--pm);padding:8px 24px 6px}
+.pe-wrap section{padding:30px 24px;border-top:1px solid var(--line)}
+.pe-eye{font-family:var(--pserif);font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:14px;font-weight:600}
+.pe-wrap h2{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:19px;font-weight:700;margin:0 0 12px;line-height:1.4}
+.pe-spec{margin:0 0 16px}
+.pe-name-row{display:flex;align-items:flex-start;gap:4px}
+.pe-name-row .pe-in{flex:1;width:auto;min-width:0;margin:0 0 0 -7px}
+.pe-name{font-weight:700;font-size:15.5px}
+.pe-sig{flex:none;margin-top:4px;font-family:var(--pserif);font-style:italic;font-size:13px;color:var(--accent);background:none;
+  border:1px dashed #D5CABB;border-radius:6px;padding:0 6px;opacity:.45;cursor:pointer;min-height:28px}
+.pe-sig.on{opacity:1;border-color:transparent}
+.pe-desc{margin-top:3px;font-size:14.5px;color:var(--pm);line-height:1.6}
+.pe-about{list-style:none;padding:0;margin:0}
+.pe-about li{position:relative;padding-left:18px;margin:8px 0;font-size:14.5px}
+.pe-about li::before{content:"";position:absolute;left:0;top:14px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.pe-about .pe-in{width:calc(100% + 7px);margin:0 -7px 0 0}
+.pe-ro-sec{opacity:.8}
+.pe-gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pe-gal div{aspect-ratio:3/4;background:var(--soft);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--pm);
+  font-size:11px;text-align:center;padding:6px}
+.pe-ro{font-size:12px;color:var(--pm);margin-top:10px}
+.pe-faq{border-bottom:1px solid var(--line);padding:14px 0}
+.pe-faq:first-of-type{padding-top:0}
+.pe-q-row{display:flex;align-items:flex-start;gap:4px}
+.pe-q-row .pe-in{flex:1;width:auto;min-width:0;margin:0}
+.pe-qmark{flex:none;color:var(--accent);font-family:var(--pserif);font-weight:600;margin-top:4px}
+.pe-q{font-weight:600;font-size:15px}
+.pe-a{margin-top:6px;font-size:14.5px;color:var(--pm);line-height:1.65}
+.pe-loc{font-size:14.5px;line-height:1.7}
+.pe-lab{display:block;color:var(--pm);font-size:13px;margin-top:8px}
+.pe-lab:first-child{margin-top:0}
+.pe-acc{color:var(--accent);font-weight:600}
+.pe-f{padding:24px 24px 34px;text-align:center;border-top:1px solid var(--line);color:var(--accent);font-weight:600;font-size:14px}
+.pe-tools{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.pe-add{display:block;width:100%;margin-top:12px;padding:10px;border:1px dashed #CFC4B4;border-radius:10px;background:transparent;color:var(--accent-d);
+  font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .ce-ok{font-size:12px;font-weight:800;font-family:inherit;color:var(--accent-d);background:var(--soft);border:none;border-radius:8px;padding:5px 9px;cursor:pointer}
-.ce-item{border-top:1px solid var(--line);padding:10px 0 4px}
-.ce-card .ce-h + .ce-item{border-top:none;padding-top:0}
-.ce-tools{display:flex;gap:6px;justify-content:flex-end;margin:-2px 0 4px}
 .ce-mini{min-width:40px;min-height:34px;font-size:13px;font-weight:800;font-family:inherit;color:var(--accent-d);background:var(--soft);border:none;border-radius:8px;cursor:pointer;padding:0 10px}
 .ce-mini:disabled{opacity:.35}
 .ce-mini.del{color:var(--rose-ink)}
-.ce-sig{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);margin:2px 0 6px}
-.ce-sig input{width:auto;margin:0}
-.ce-add{display:block;width:100%;margin:6px 0 0;padding:11px;border:none;border-radius:11px;background:var(--soft);color:var(--accent-d);
-  font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer}
-.ce-en > summary{cursor:pointer}
-.ce-en-in{padding:0 0 4px}
-.ce-en-in .card{border:none;border-top:1px solid var(--line);border-radius:0;margin:0}
 .site-sw .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ── 12. 공개 소개 (/p/[slug]) — 손님이 보는 유일한 화면 ──────────────────── */

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import shutil
 import sys
 import threading
@@ -55,7 +56,7 @@ const after = { ...before, faq: [...before.faq, { q: '새 질문', a: '답' }] }
 out({ ok: ok.ok, same: JSON.stringify(ok.value) === JSON.stringify(D.snap), bad,
       ig: trimmed.value.instagram, faqN: trimmed.value.faq.length, check: trimmed.value.en_check,
       mark: s.markEnCheck(before, after, ['tagline']) });
-""", {"snap": SNAP})
+""", {"snap": {k: v for k, v in SNAP.items() if k != "view"}})
     if got is None:
         pytest.skip("node · web/node_modules 가 없다")
     assert got["ok"] and got["same"]                                          # 지금 페이지 내용은 그대로 통과
@@ -200,6 +201,30 @@ def test_editor_files_are_not_ignored_by_git():
     files = ["web/app/site/content/page.tsx", "web/app/site/content/content-edit.tsx"]
     r = subprocess.run(["git", "check-ignore", *files], cwd=ROOT, capture_output=True, text=True)
     assert r.stdout.strip() == ""                                                       # 하나도 무시되지 않는다
+
+
+def test_editor_looks_like_the_customer_page():
+    """12.5 운영자 요청 — 손님 화면과 같은 모양 · 순서에서 점선 칸만 고친다. 글자는 손님 화면(core.UI)과 같아야 한다."""
+    import core
+
+    edit = (WEB / "app" / "site" / "content" / "content-edit.tsx").read_text(encoding="utf-8")
+    order = [edit.index(x) for x in ('className="pe-h"', 'className="pe-cta"', '"pe-eye">Specialties', '"pe-eye">About',
+                                     '"pe-eye">Portfolio', '"pe-eye">FAQ', '"pe-eye">Location', 'className="pe-f"')]
+    assert order == sorted(order)                                                        # 템플릿과 같은 순서
+    tpl = (ROOT / "templates" / "profile.html.j2").read_text(encoding="utf-8")
+    t_order = [tpl.index(x) for x in ("<header", 'class="cta-row', ">Specialties<", ">About<", ">Portfolio<", ">FAQ<", ">Location<", "<footer")]
+    assert t_order == sorted(t_order)
+    for lang in ("ko", "en"):
+        block = edit[edit.index(f"  {lang}: {{"):]
+        block = block[:block.index("},")]
+        for k, val in re.findall(r"(\w+): '([^']*)'", block):
+            assert core.UI[lang][k] == val, (lang, k)
+    css = (WEB / "app" / "globals.css").read_text(encoding="utf-8")
+    for rule in (".pe-name{font-weight:700;font-size:15.5px}", ".pe-q{font-weight:600;font-size:15px}",
+                 ".pe-wrap h2{", ".pe-in{"):
+        assert rule in css, rule
+    assert "font-size:15.5px" in tpl and ".faq .q{font-weight:600;font-size:15px;" in tpl                  # 같은 값
+    assert set(SNAP["view"]) == {"display_name", "korean_name", "role", "salon", "portfolio_labels", "en"}
 
 
 def test_editor_and_old_profile_pages_point_to_one_place():
