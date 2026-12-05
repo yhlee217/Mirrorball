@@ -43,7 +43,7 @@ faq:
     a: "네이버 예약이 가장 편리합니다. 외국인 고객님 등은 카카오톡 채널 또는 인스타그램 DM으로도 가능합니다. 위치는 영등포구 국회대로50길 살롱톤입니다."
 location:
   address: "서울 영등포구 국회대로50길 20 포레나영등포 상가동 220호"
-  directions: "영등포구청역에서 도보로 가깝습니다. (포레나영등포 상가동 220호 살롱톤)"
+  directions: "영등포시장역에서 도보로 가깝습니다. (포레나영등포 상가동 220호 살롱톤)"
 knows_about: ["레이어드컷", "뿌리펌", "레이어드펌", "퍼스널이미지컨설팅"]
 address_locality: "영등포구"
 address_region: "서울"
@@ -89,4 +89,4 @@ en:
   portfolio_labels: ["Layered Cut", "Root Perm", "Layered Perm", "Bob", "Styling", "Color"]
   location:
     address: "20 Gukhoe-daero 50-gil, Yeongdeungpo-gu, Seoul (Forena Yeongdeungpo, Bldg #220)"
-    directions: "A short walk from Yeongdeungpo-gu Office Station. (Salon Tone, Forena Yeongdeungpo #220)"
+    directions: "A short walk from Yeongdeungpo Market Station. (Salon Tone, Forena Yeongdeungpo #220)"
