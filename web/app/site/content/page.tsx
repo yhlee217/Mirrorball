@@ -25,11 +25,17 @@ export default async function SiteContentPage({ searchParams }: { searchParams: 
 
   let raw: unknown = page.content;
   if (!raw) {
+    // fetch 옵션에 cache 를 넣지 않는다 — Cloudflare 실행 환경(wrangler.toml compatibility_date 2024-11-01)은 cache 칸을
+    // 모르고 예외를 던진다(12.5 '내용 고치기가 안 된다'). 이 화면은 어차피 매번 새로 그린다(force-dynamic).
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
     try {
-      const r = await fetch(page.site_url + 'content.json', { cache: 'no-store' });
+      const r = await fetch(page.site_url + 'content.json', { signal: ctl.signal });
       if (r.ok) raw = await r.json();
     } catch {
       // 못 읽으면 아래에서 알린다
+    } finally {
+      clearTimeout(timer);
     }
   }
   const c = raw ? cleanContent(raw) : null;

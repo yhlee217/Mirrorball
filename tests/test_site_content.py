@@ -179,6 +179,18 @@ def test_save_checks_input_writes_with_the_users_rights_then_dispatches():
     assert "if (published)" in body and "publish_requested_at" in body
 
 
+def test_no_fetch_cache_option_in_app_code():
+    """Cloudflare 실행 환경(web/wrangler.toml compatibility_date 2024-11-01)은 fetch 의 cache 칸을 모르고 예외를 던진다 —
+    '내용 고치기'가 첫 내용(content.json)을 못 읽어 열리지 않았다(12.5). Node(next start) 시험에선 안 잡혀 여기서 막는다."""
+    import re
+
+    assert 'compatibility_date = "2024-11-01"' in (WEB / "wrangler.toml").read_text(encoding="utf-8")
+    hits = [f"{p.relative_to(WEB)}:{i}" for base in ("app", "lib") for p in (WEB / base).rglob("*.ts*")
+            for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if re.search(r"\bcache:\s*['\"]", line)]
+    assert hits == []
+
+
 def test_editor_files_are_not_ignored_by_git():
     """.gitignore 의 content/ 가 화면 코드(web/app/site/content)를 삼켜 커밋에서 빠진 적이 있다(12.5)."""
     import subprocess
