@@ -53,4 +53,7 @@ jobs:
           # DB 용량(0028) — 무료 플랜은 500MB 를 넘으면 읽기 전용. 400MB(80%)를 넘으면 실패로 알린다.
           DB_LIMIT_MB: '500'
           DB_WARN_MB: '400'
+          # 손님용 프로필 도메인(2026-12-05 hayewoni.com — 가비아). 열리는지 · https 인증서 · 도메인 만료(30일 전 알림,
+          # 14일 전부터 실패). designers/hayewoni.yaml 의 site_url 과 같아야 한다(테스트가 본다).
+          PROFILE_URL: 'https://hayewoni.com/'
         run: python3 scripts/sync_health_check.py

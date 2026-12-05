@@ -43,6 +43,13 @@
     · 0025 뒤(개선 계획 v10 P0): 화면 수는 디자이너 것만(운영자 폰은 따로) · 그중 홈 화면 앱으로 연 비율 · 기록 시작
     · 0026 뒤(개선 계획 v14 P0): CSP 어긋남 — 규칙 · 출처별 건수(출력만). v16 P3 부터 정책이 막으니 '막힌 것'이다
 
+손님용 프로필 도메인(PROFILE_URL, 2026-12-05 hayewoni.com — 가비아) — 손님에게 프로필이 열리는지
+    · 손님처럼 https 로 열어 og:url 이 그 주소인지 본다(도메인이 만료되면 등록 업체 안내 페이지가 뜰 수 있다) — 아니면 실패.
+      이름 풀이 · 연결이 흔들린 것일 수 있어 한 번 더 열어 본다
+    · https 인증서 — GitHub 이 만료 30일쯤 전에 새로 받는다. 14일 남으면 갱신이 막힌 것이라 실패
+    · 도메인 만료(RDAP — 공개 · 키 없음) — DOMAIN_WARN_DAYS(30) 남으면 알림, DOMAIN_FAIL_DAYS(14) 남으면 실패(자동 연장이 안 돈 것)
+    · 인증서 날짜 · 만료일을 못 읽으면 알림만(조회처 사정) — 페이지가 열리는지가 먼저다
+
 0027 뒤(개선 계획 v15 P2) — 운영 숫자 함수는 공개 키만으로는 거절한다. 감시 열쇠(OPS_WATCH_KEY)를 본문에 넣는다.
 
 DB 용량(0028 ops_db_size, 2026-10-17) — 무료 플랜은 500MB 를 넘으면 읽기 전용(쓰기가 모두 막힘)이라, DB_WARN_MB(기본
@@ -59,6 +66,8 @@ DB 용량(0028 ops_db_size, 2026-10-17) — 무료 플랜은 500MB 를 넘으면
     ALERT_WEBHOOK   (선택) 설정하면 지연 시 JSON 을 POST 한다
     OPS_WATCH_KEY   (0027 뒤 필수) 감시 열쇠 — SQL `select ops_new_watch_key();` 가 한 번 보여 준 값
     DB_LIMIT_MB=500 DB 용량 한도(무료 플랜) · DB_WARN_MB=400 이만큼 넘으면 실패
+    PROFILE_URL=https://hayewoni.com/   (선택) 손님용 프로필 — 열림 · https 인증서 · 도메인 만료
+    DOMAIN_WARN_DAYS=30 도메인 만료 알림 · DOMAIN_FAIL_DAYS=14 이만큼 남으면 실패
 """
 
 from __future__ import annotations
@@ -67,7 +76,9 @@ import datetime as dt
 import json
 import math
 import os
+import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -84,6 +95,11 @@ DEFAULT_DB_WARN_MB = 400     # 80% — 넘으면 미리 알린다
 MB = 1048576
 DEFAULT_ERROR_LIMIT = 5      # 디자이너 한 명이 하루에 오류 화면을 다섯 번 보면 쓰기 어렵다
 TIMEOUT = 30
+# 손님용 프로필 도메인(2026-12-05 hayewoni.com) — 워크플로 PROFILE_URL. 비어 있으면 보지 않는다.
+DEFAULT_DOMAIN_WARN_DAYS = 30  # 도메인 만료까지 이만큼 남으면 알림(출력만)
+DEFAULT_DOMAIN_FAIL_DAYS = 14  # 이만큼 남으면 실패(메일) — 가비아 자동 연장이 아직 안 돈 것
+CERT_FAIL_DAYS = 14            # GitHub 은 Let's Encrypt 인증서(90일)를 만료 30일쯤 전에 새로 받는다 — 14일이면 갱신이 막힌 것
+_OG_URL_RE = re.compile(r'<meta property="og:url" content="([^"]*)"')
 
 
 def evaluate(rows: list[dict], stale_days: float, now: dt.datetime | None = None,
@@ -402,7 +418,9 @@ def main() -> int:
     size_bad = report_db_size(url, key)
     report_speed_usage(url, key)
     report_csp(url, key)
-    if not late and not ops_bad and not size_bad:
+    profile_url = os.environ.get("PROFILE_URL", "").strip()
+    profile_bad = check_profile(profile_url) if profile_url else []
+    if not late and not ops_bad and not size_bad and not profile_bad:
         print("\n정상 — 모두 기준 안입니다.")
         return 0
 
@@ -454,6 +472,118 @@ def check_ops(url: str, key: str, paused: bool = False) -> list[str]:
         print("   화면 오류: Cloudflare 로그에서 같은 시각 오류를 찾아보세요(기록엔 화면 경로·오류 번호만 있다)")
     else:
         print("\n운영 기록 정상 — 백업·화면 오류 기준 안")
+    return bad
+
+
+def probe_page(url: str) -> dict:
+    """손님처럼 연다(https 인증서 확인 · 넘겨주기 따라감). {status, og_url, error}."""
+    req = urllib.request.Request(url, headers={"User-Agent": "mirrorball-sync-health"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # noqa: S310 (고정 주소 — 워크플로 PROFILE_URL)
+            m = _OG_URL_RE.search(r.read(500_000).decode("utf-8", "replace"))
+            return {"status": r.status, "og_url": m.group(1) if m else None, "error": None}
+    except urllib.error.HTTPError as exc:
+        return {"status": exc.code, "og_url": None, "error": f"HTTP {exc.code}"}
+    except Exception as exc:  # noqa: BLE001 — 이름 풀이 · 인증서 · 시간 초과 모두 '안 열림'
+        return {"status": None, "og_url": None, "error": f"{type(exc).__name__}: {exc}"[:200]}
+
+
+def cert_days_left(host: str, now: dt.datetime) -> float:
+    """https 인증서 만료까지 남은 날."""
+    import socket
+    import ssl
+
+    with socket.create_connection((host, 443), timeout=TIMEOUT) as sock:
+        with ssl.create_default_context().wrap_socket(sock, server_hostname=host) as s:
+            not_after = s.getpeercert()["notAfter"]
+    exp = dt.datetime.fromtimestamp(ssl.cert_time_to_seconds(not_after), dt.timezone.utc)
+    return (exp - now).total_seconds() / 86400
+
+
+def rdap_url(domain: str) -> str:
+    """도메인 등록 정보(RDAP — 공개 · 키 없음). .com · .net 은 등록소(Verisign)에 바로, 그 밖은 rdap.org 가 넘겨준다."""
+    if domain.endswith((".com", ".net")):
+        return f"https://rdap.verisign.com/{domain.rsplit('.', 1)[1]}/v1/domain/{domain}"
+    return f"https://rdap.org/domain/{domain}"
+
+
+def rdap_expiry(doc: dict) -> dt.datetime | None:
+    """RDAP 응답에서 도메인 만료 시각."""
+    for ev in doc.get("events") or []:
+        if ev.get("eventAction") == "expiration" and ev.get("eventDate"):
+            return dt.datetime.fromisoformat(str(ev["eventDate"]).replace("Z", "+00:00"))
+    return None
+
+
+def domain_expiry(domain: str) -> dt.datetime | None:
+    req = urllib.request.Request(rdap_url(domain), headers={"Accept": "application/rdap+json"})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # noqa: S310 (고정 호스트)
+        return rdap_expiry(json.loads(r.read().decode("utf-8")))
+
+
+def evaluate_profile(url: str, page: dict, cert_days: float | None, expiry: dt.datetime | None,
+                     now: dt.datetime, warn_days: float = DEFAULT_DOMAIN_WARN_DAYS,
+                     fail_days: float = DEFAULT_DOMAIN_FAIL_DAYS) -> tuple[list[str], list[str], str]:
+    """손님용 프로필 판정 — (실패 줄, 알림 줄, 요약 한 줄)."""
+    bad: list[str] = []
+    warn: list[str] = []
+    opened = not page.get("error") and page.get("status") == 200
+    if not opened:
+        bad.append(f"{url} 이 열리지 않는다 — {page.get('error') or page.get('status')}")
+    elif page.get("og_url") != url:
+        bad.append(f"{url} 이 열리긴 하는데 프로필이 아니다(og:url {page.get('og_url') or '없음'})"
+                   " — 도메인이 만료돼 등록 업체 안내 페이지가 떴을 수 있다")
+        opened = False
+    if cert_days is None:
+        warn.append("https 인증서 날짜를 읽지 못했다")
+    elif cert_days <= CERT_FAIL_DAYS:
+        bad.append(f"https 인증서가 {cert_days:.0f}일 뒤 만료 — GitHub 이 새로 받지 못하고 있다")
+    days = None if expiry is None else (expiry - now).total_seconds() / 86400
+    if days is None:
+        warn.append("도메인 만료일을 읽지 못했다(RDAP)")
+    elif days <= fail_days:
+        bad.append(f"도메인이 {days:.0f}일 뒤({expiry:%Y-%m-%d}) 만료 — 가비아에서 연장하세요")
+    elif days <= warn_days:
+        warn.append(f"도메인 만료 {expiry:%Y-%m-%d}({days:.0f}일 남음) — 가비아 자동 연장이 켜져 있으면 곧 연장된다")
+    summary = " · ".join([
+        "열림" if opened else "안 열림",
+        f"인증서 {cert_days:.0f}일 남음" if cert_days is not None else "인증서 ?",
+        f"도메인 {expiry:%Y-%m-%d}까지({days:.0f}일)" if days is not None else "도메인 만료일 ?",
+    ])
+    return bad, warn, summary
+
+
+def check_profile(url: str) -> list[str]:
+    """손님용 프로필 도메인 — 실패 줄을 돌려준다(없으면 정상). 출력은 여기서 한다."""
+    from urllib.parse import urlparse
+
+    host = urlparse(url).hostname or ""
+    now = dt.datetime.now(dt.timezone.utc)
+    page = probe_page(url)
+    if page.get("status") is None:              # 이름 풀이 · 연결이 잠깐 흔들린 것일 수 있다 — 한 번 더
+        time.sleep(10)
+        page = probe_page(url)
+    try:
+        cert = cert_days_left(host, now)
+    except Exception:  # noqa: BLE001
+        cert = None
+    try:
+        expiry = domain_expiry(host.removeprefix("www."))
+    except Exception:  # noqa: BLE001
+        expiry = None
+    bad, warn, summary = evaluate_profile(
+        url, page, cert, expiry, now,
+        float(os.environ.get("DOMAIN_WARN_DAYS") or DEFAULT_DOMAIN_WARN_DAYS),
+        float(os.environ.get("DOMAIN_FAIL_DAYS") or DEFAULT_DOMAIN_FAIL_DAYS),
+    )
+    print(f"\n손님용 프로필 — {url}")
+    print(f"  {summary}")
+    for w in warn:
+        print(f"! {w}")
+    if bad:
+        print("X 손님용 프로필 — " + " · ".join(bad))
+        print("   가비아: 도메인 만료일 · 자동 연장(결제 카드) · DNS 관리툴의 A 넷(185.199.108~111.153) · www CNAME")
+        print(f"   GitHub: 저장소 Settings → Pages 에 {host} 가 있고 DNS check 가 초록인지(인증서가 막히면 지웠다 다시 저장)")
     return bad
 
 

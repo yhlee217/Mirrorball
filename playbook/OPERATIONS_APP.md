@@ -13,7 +13,7 @@
 | 데이터 | Supabase | 손님 이름 · 번호는 매장 키로 암호화(`pii_enc`) — 화면만 푼다 |
 | 수집 | 매장 맥(국내 IP), 매주 일요일 14시 — **2026-11-23부터 쉼** | **운영자 결정으로 멈춤**(약관 리스크(`LAUNCH.md`) · 맥 운영 부담 — 맥에서 `launchctl unload` 로 일요일 수집 · 밀린 수집을 내림). 앱은 10.21까지 데이터로 열린다. HandSOS 엔 엑셀 내보내기가 없어 파일 올리기 길은 없다(§7 확인된 사실). 다시 켜려면 맥 `bash scripts/mac/install_schedule.sh collect` + 감시의 `COLLECT_PAUSED` 비우기 — **켜기 전에 맥 로그부터**(`~/Library/Logs/Mirrorball/collect.out.log`): 11.24 감시에서 10.21 뒤 수집 기록은 없는데 백업은 최근 8일 안에 돌았다 → 맥은 켜져 있었고 수집만 기록 없이 실패했을 수 있다. 켜 있을 땐 HandSOS → Supabase, 주 1회, 맥이 꺼져 있었으면 다음 로그인 때 밀린 수집(`worker/catchup.py`) |
 | 백업 | 같은 맥, 수집 뒤 | 앱에만 있는 데이터(메모 · 노쇼 표시 · 연락 기록 등)를 암호화해 주 1회 — **수집과 함께 쉼**(11.23). 따로 돌리려면 맥에서 `.venv/bin/python worker/backup.py` |
-| 매일 감시 | GitHub Actions `sync-health`, 매일 10시쯤(GitHub 사정으로 늦을 수 있다) | 수집 지연(일요일 수집이 빠지면 월요일부터 · 8일) · 백업 · 화면 오류 · DB 용량(400MB 넘음)은 실패(메일), 화면 속도 · 매장별 사용은 출력만. **수집 쉼(`COLLECT_PAUSED`) 동안엔 수집 · 백업 지연은 알림만**(11.23~) |
+| 매일 감시 | GitHub Actions `sync-health`, 매일 10시쯤(GitHub 사정으로 늦을 수 있다) | 수집 지연(일요일 수집이 빠지면 월요일부터 · 8일) · 백업 · 화면 오류 · DB 용량(400MB 넘음) · 손님용 프로필(hayewoni.com 이 안 열림 · 인증서나 도메인 만료 14일 안 — 30일 안이면 알림만)은 실패(메일), 화면 속도 · 매장별 사용은 출력만. **수집 쉼(`COLLECT_PAUSED`) 동안엔 수집 · 백업 지연은 알림만**(11.23~) |
 | DB 깨어 있게 | GitHub Actions `keepalive`, 매달 1일 · 15일 | 예약 워크플로(매일 감시 · 취약점 점검 · 이것)를 다시 켠다(v17 P1) — GitHub 은 공개 저장소에 60일 활동이 없으면 예약을 끄고, 감시가 꺼지면 Supabase 무료가 7일 뒤 멈춘다. 12.1 첫 실행 성공(세 워크플로 모두 켜짐). 켜기가 60일을 다시 세는지는 2027-01-10 확인. 꺼져 있으면 GitHub → Actions → 해당 워크플로 → Enable workflow |
 | 자동 검증 | GitHub Actions `test`, 푸시마다 | 타입 검사 + 테스트. 빨갛게 끝나면 메일 |
 | 취약점 점검 | GitHub Actions `deps-audit`, 매주 월요일 10시 30분 | 운영 의존성에 받아들이지 않은 높음 · 심각이 있으면 메일(`scripts/deps_audit.py`) |
@@ -169,6 +169,7 @@ cd ~/Dev/Mirrorball && .venv/bin/python worker/kek_check.py
 | 자동 검증(`test`) 메일 — 빨강 | GitHub → Actions → test | 그대로 알려 주시면 고친다(배포된 앱은 그 전 상태로 돈다) |
 | 취약점 점검(`deps-audit`) 메일 — 빨강 | GitHub → Actions → deps-audit 의 '받아들이지 않은' 줄 | 그대로 알려 주시면 의존성을 올린다 |
 | 감시 메일 — DB 용량 경고(400MB 넘음) | 감시 기록 · 운영 숫자 'DB 용량'의 큰 표 | 500MB 를 넘으면 무료 프로젝트는 읽기 전용이 되어 앱 저장 · 수집이 막힌다. 큰 표를 그대로 알려 주시면 정리할 SQL 을 드린다(화면 기록 `ops_events` 의 오래된 줄 등). 손님 · 거래 표가 크면 Pro(8GB)로 올릴지 정한다 |
+| 감시 메일 — 손님용 프로필(hayewoni.com) | 감시 기록의 '손님용 프로필' 줄 — 안 열림 · 인증서 · 도메인 만료 중 무엇인지 | 도메인 만료: 가비아에서 연장(자동 연장 결제 카드 확인). 안 열림: 가비아 DNS 관리툴의 A 넷 · www CNAME 과 저장소 Settings → Pages 의 도메인 · DNS check. 인증서: Settings → Pages 에서 도메인을 지웠다 다시 저장(GitHub 이 새로 받는다) |
 | 감시 메일 — '감시 열쇠' 조회 실패(HTTP 401) | GitHub 비밀값 `OPS_WATCH_KEY` | §4 `0027` 2단계 — 열쇠를 다시 만들어 GitHub 값을 바꾼다 |
 | 손님 이름이 '고객'으로만 보임 | 매장 키(`dek_wrapped`) · 맥 `.env.local` 의 KEK | `playbook/KEY_ROTATION.md` |
 | 데이터를 되살려야 함 | 백업 파일 | 미리보기 `.venv/bin/python worker/backup.py --restore 파일` → 확인 뒤 `--apply` |
