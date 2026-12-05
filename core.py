@@ -163,6 +163,8 @@ def build_context(data: dict, lang: str = "ko") -> dict:
     data = _overlay_lang(data, lang)
 
     ctx = dict(data)
+    if data.get("notice_api"):   # 공지 · 휴무(개선 계획 v18) — 손님 페이지가 열릴 때 읽을 곳(build.py notice_api)
+        ctx["notice_api_json"] = _dumps({**data["notice_api"], "lang": lang})
     if lang == "en" and (data.get("site_url") or "").strip():
         ctx["site_url"] = data["site_url"].strip().rstrip("/") + "/en/"   # 영어판 og:url 은 영어판 주소(build.py en_url 과 같다)
     booking = (data.get("booking_url") or "").strip()

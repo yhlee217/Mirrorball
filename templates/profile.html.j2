@@ -161,6 +161,17 @@
   .quiz-cta{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:12px;}
   .quiz-again{display:block;margin:12px auto 0;background:none;border:none;color:var(--muted);font-size:12.5px;text-decoration:underline;cursor:pointer;font-family:inherit;}
 {% endif %}
+{% if notice_api %}
+  /* 공지 · 휴무(개선 계획 v18 — B안 '소개 아래 카드'). 앱 관리 화면(/site)에서 쓴 공지 · 설정의 휴가 기간을 열 때 읽는다 */
+  .ntc{margin:24px 26px 0;text-align:left;background:var(--soft);border-radius:14px;padding:15px 17px;border-left:3px solid var(--accent);}
+  .ntc-k{font-size:11.5px;font-weight:700;color:var(--accent);letter-spacing:1.5px;}
+  .ntc-h{font-size:16px;font-weight:700;margin-top:3px;line-height:1.4;}
+  .ntc-d{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--accent-d);margin-top:6px;}
+  .ntc-d svg{flex:none;}
+  .ntc-b{font-size:13.5px;color:var(--muted);margin:5px 0 0;line-height:1.6;white-space:pre-line;}
+  .ntc-more{margin-top:11px;padding-top:10px;border-top:1px solid var(--line);}
+  .ntc-h2{font-size:14.5px;font-weight:700;line-height:1.4;}
+{% endif %}
 </style>
 </head>
 <body>
@@ -182,6 +193,9 @@
     <div class="salon">{{ salon }}</div>
     <p class="tagline">{{ tagline_html|safe }}</p>
   </header>
+  {% if notice_api %}
+  <div id="mb-notice" hidden></div>
+  {% endif %}
 
   <div class="cta-row reveal r1">
     <a class="cta cta-primary" href="{{ booking_href }}">{{ t.book }}</a>
@@ -386,6 +400,76 @@
       });
     }
     renderQuestion();
+  })();
+</script>
+{% endif %}
+{% if notice_api %}
+<script type="application/json" id="mb-notice-cfg">{{ notice_api_json|safe }}</script>
+<script>
+  (function(){
+    var box = document.getElementById('mb-notice');
+    var cfgEl = document.getElementById('mb-notice-cfg');
+    if (!box || !cfgEl || !window.fetch || !window.JSON) return;
+    var C = JSON.parse(cfgEl.textContent);
+    var en = C.lang === 'en';
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 5000);
+    fetch(C.url + '/rest/v1/rpc/site_public', {
+      method: 'POST',
+      headers: { 'apikey': C.key, 'Authorization': 'Bearer ' + C.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_slug: C.slug }),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){ clearTimeout(timer); if (d) render(d); })
+      .catch(function(){});
+
+    function el(tag, cls, text){
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    }
+    var WD = en ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['일','월','화','수','목','금','토'];
+    var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function day(s){
+      var p = String(s).split('-'), m = +p[1], dd = +p[2];
+      var w = new Date(Date.UTC(+p[0], m - 1, dd)).getUTCDay();
+      return en ? WD[w] + ', ' + MON[m - 1] + ' ' + dd : m + '.' + dd + '(' + WD[w] + ')';
+    }
+    function range(r){ return r.from === r.to ? day(r.from) : day(r.from) + (en ? ' – ' : ' ~ ') + day(r.to); }
+    function cal(){
+      var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+      s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '16'); s.setAttribute('height', '16');
+      s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2');
+      s.setAttribute('stroke-linecap', 'round'); s.setAttribute('aria-hidden', 'true');
+      ['M3.5 7.5a2.5 2.5 0 0 1 2.5-2.5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1-2.5 2.5h-12a2.5 2.5 0 0 1-2.5-2.5z', 'M3.5 10h17M8 3v4M16 3v4']
+        .forEach(function(d){ var path = document.createElementNS(ns, 'path'); path.setAttribute('d', d); s.appendChild(path); });
+      return s;
+    }
+    function render(d){
+      // 영어판엔 휴무 날짜만(공지는 한국어로 쓴다)
+      var notices = en ? [] : (d.notices || []).slice(0, 3);
+      var off = (d.off || []).slice(0, 3);
+      if (!notices.length && !off.length) return;
+      var card = el('div', 'ntc');
+      card.appendChild(el('div', 'ntc-k', en ? 'NOTICE' : 'NOTICE · 공지'));
+      card.appendChild(el('div', 'ntc-h', notices.length ? notices[0].title : (en ? 'Closed' : '휴무 안내')));
+      off.forEach(function(r){
+        var line = el('div', 'ntc-d');
+        line.appendChild(cal());
+        line.appendChild(document.createTextNode(range(r) + (en ? '' : ' 휴무')));
+        card.appendChild(line);
+      });
+      if (notices.length && notices[0].body) card.appendChild(el('p', 'ntc-b', notices[0].body));
+      notices.slice(1).forEach(function(n){
+        var more = el('div', 'ntc-more');
+        more.appendChild(el('div', 'ntc-h2', n.title));
+        if (n.body) more.appendChild(el('p', 'ntc-b', n.body));
+        card.appendChild(more);
+      });
+      box.appendChild(card);
+      box.hidden = false;
+    }
   })();
 </script>
 {% endif %}

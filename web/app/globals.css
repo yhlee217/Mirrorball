@@ -15,6 +15,7 @@
    9  통계            /stats
    10 설정            /settings
    11 소개 편집        /profile
+   11b 손님 페이지 관리 /site      (공지 · 휴무 — 개선 계획 v18)
    12 공개 소개        /p/[slug]   (손님이 보는 유일한 화면)
    13 로그인·진입      /login, /
    14 하단 탭바
@@ -527,6 +528,60 @@ button.cta-b{border:none;padding:0;font-family:inherit;cursor:pointer}   /* 📤
 /* ── 11. 소개 편집 (/profile) ─────────────────────────────────────────────── */
 .del{border:none;background:var(--soft);color:var(--rose);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
 .pub-link{display:inline-block;color:var(--accent);font-weight:700;font-size:13px;text-decoration:none;margin:0 0 14px}
+
+/* ── 11b. 손님 페이지 관리 (/site) — 개선 계획 v18, 관리 화면 C안 ─────────────────
+   맨 위에 손님 페이지 첫 화면(작게) → 큰 버튼 → 공지 · 휴무 일정. 공지 카드는 손님 페이지 B안(templates/profile.html.j2
+   .ntc)과 같은 모양 — 색은 앱 토큰(같은 값) */
+.site-prev{padding-bottom:2px}
+.site-prev .ch{text-transform:none}
+.site-mini{margin:4px 15px 10px;border:1px solid var(--line);border-radius:12px;background:#FCFAF6;text-align:center;padding:14px 12px 14px}
+.site-mini-ava{width:46px;height:46px;border-radius:50%;margin:0 auto 6px;background:linear-gradient(135deg,#D9CBB8,#B9A68D);
+  color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.site-mini-n{font-weight:800;font-size:16px;line-height:1.2}
+.site-mini-r{font-size:11.5px;color:var(--accent);font-weight:700;margin-top:2px}
+.site-mini-none{font-size:12px;color:var(--muted);margin:10px 0 2px}
+.site-mini-c{display:inline-block;margin-top:10px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:700;padding:6px 16px;border-radius:8px}
+.site-open-r{display:flex;justify-content:flex-end;margin:0 15px 12px}
+.site-open{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:800;color:var(--accent-d);background:var(--soft);
+  border-radius:9px;padding:8px 12px;text-decoration:none;min-height:36px}
+.site-card{margin:12px 0 0;text-align:left;background:var(--soft);border-radius:12px;padding:12px 14px;border-left:3px solid var(--accent)}
+.site-card.sm{padding:9px 11px;border-radius:10px}
+.site-card-k{font-size:10.5px;font-weight:800;color:var(--accent);letter-spacing:1.2px}
+.site-card-h{font-size:14.5px;font-weight:800;margin-top:2px;line-height:1.35}
+.site-card.sm .site-card-h{font-size:13px}
+.site-card-d{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--accent-d);margin-top:4px}
+.site-card-b{font-size:12.5px;color:var(--muted);margin:4px 0 0;line-height:1.55;white-space:pre-line}
+.site-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.site-act{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:13px;
+  padding:12px 6px 10px;color:var(--accent-d);font-size:13px;font-weight:800;font-family:inherit;cursor:pointer;min-height:72px}
+.site-act .ai{display:flex;color:var(--accent)}
+.site-act.on{border-color:var(--accent);background:var(--soft)}
+.site-form{padding:0 15px 15px}
+.site-form .ch{padding:13px 0 8px}
+.site-peek-l{font-size:12px;font-weight:700;color:var(--muted);margin:2px 0 -4px}
+.site-del{display:block;width:100%;margin-top:10px;border:none;background:none;color:var(--rose-ink);font-size:12.5px;font-weight:700;
+  font-family:inherit;padding:10px;cursor:pointer}
+.site-row{width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--line);font:inherit;color:inherit;cursor:pointer}
+.card > .site-row:first-child{border-top:none}
+.site-row:active{background:var(--soft)}
+.site-row .bd,.site-row .nm,.site-row .sub{display:block}   /* 버튼 안이라 span — 줄을 나눈다 */
+.site-row .nm{font-size:13.5px}
+.site-when{font-size:12px;font-weight:800;color:var(--accent);min-width:84px;flex:none}
+.site-kind{font-size:11.5px;font-weight:800;border-radius:6px;padding:0 6px;margin-right:6px}
+.site-kind.n{background:var(--soft);color:var(--accent-d)}
+.site-kind.o{background:#F3E6E2;color:var(--rose-ink)}
+.site-st{font-size:12px;font-weight:800;border-radius:20px;padding:1px 8px;white-space:nowrap;flex:none;margin-left:auto}
+.site-st.on{background:#E4EDE2;color:var(--sage-ink)}
+.site-st.next{background:#F2EAD8;color:var(--gold-ink)}
+.site-st.past{background:var(--soft);color:var(--muted)}
+.site-dim{opacity:.6}
+.site-past > summary{cursor:pointer}
+.site-sw{position:relative;width:46px;height:28px;border-radius:20px;border:none;background:#D8D0C4;cursor:pointer;flex:none;padding:0}
+.site-sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s ease}
+.site-sw.on{background:var(--accent)}
+.site-sw.on::after{left:21px}
+.site-sw .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ── 12. 공개 소개 (/p/[slug]) — 손님이 보는 유일한 화면 ──────────────────── */
 /* 앱이 아니라 명함에 가깝다. 폭도 글자도 앱보다 크게 잡는다. */

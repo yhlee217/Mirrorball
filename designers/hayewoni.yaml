@@ -1,5 +1,6 @@
 slug: hayewoni
 site_url: "https://hayewoni.com/"   # 발행 주소(2026-12-05 도메인 구입 — 가비아) · sitemap · og:url · 프로필 QR
+notices: true   # 공지 · 휴무(개선 계획 v18) — 앱 '손님 페이지'에서 쓴 공지 · 설정의 휴가 기간을 열 때 읽어 소개 아래 카드로
 display_name: "Hayewoni"
 korean_name: "하 예 원"
 role: "부원장"

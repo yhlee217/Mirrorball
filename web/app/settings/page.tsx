@@ -33,7 +33,7 @@ export default async function SettingsPage() {
     churned_at: string | null;
   };
 
-  const [{ data: tenant }, { count }, { data: latest }, { data: churned }, statRows] = await Promise.all([
+  const [{ data: tenant }, { count }, { data: latest }, { data: churned }, statRows, { data: sitePages }] = await Promise.all([
     supabase.from('tenants').select('salon_name,designer_name,slug,settings,dek_wrapped').eq('id', tenantId).maybeSingle(),
     supabase.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId),
     supabase.from('transactions').select('date').eq('tenant_id', tenantId).order('date', { ascending: false }).limit(1),
@@ -51,6 +51,9 @@ export default async function SettingsPage() {
         .eq('tenant_id', tenantId)
         .order('id')
         .range(from, to)),
+    // 손님 페이지(개선 계획 v18) — 이 계정에게 보이는 사이트가 있을 때만 입구를 단다(매장 멤버 · 운영자, 0030 RLS).
+    // 0030 전엔 표가 없어 오류 → 입구 없음.
+    supabase.from('site_pages').select('site_url').limit(2),
   ]);
 
   // 홈 신호와 같은 모집단 — 미식별 워크인·이탈 표시 고객 제외.
@@ -99,6 +102,21 @@ export default async function SettingsPage() {
         <div className="ttl" style={{ marginLeft: 10 }}>설정</div>
       </div>
       <div className="body">
+        {sitePages && sitePages.length ? (
+          <div className="card">
+            <Link className="li li-link" href="/site">
+              <div className="bd">
+                <div className="nm">손님 페이지 관리</div>
+                <div className="sub">
+                  {sitePages.length > 1 ? `손님 페이지 ${sitePages.length}곳` : (sitePages[0] as { site_url: string }).site_url.replace(/^https:\/\//, '').replace(/\/$/, '')}
+                  {' '}— 공지 · 휴무 안내
+                </div>
+              </div>
+              <span className="rt" aria-hidden="true">›</span>
+            </Link>
+          </div>
+        ) : null}
+
         <SettingsForm
           initSettings={settings}
           designer={t?.designer_name ?? ''}

@@ -12,8 +12,10 @@ YAML 로드 → 검증 → core.render → dist/{slug}/index.html(--root 면 dis
 
 from __future__ import annotations
 
+import base64
 import glob
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -45,6 +47,35 @@ def check_jsonld(html: str) -> int:
     return len(blocks)
 
 
+def _is_public_key(key: str) -> bool:
+    """공개 키(anon · publishable)인가 — 서비스 키가 손님 페이지에 박히는 일이 없게. JWT 면 role 이 anon 이어야 한다."""
+    if key.startswith("sb_publishable_"):
+        return True
+    parts = key.split(".")
+    if len(parts) != 3:
+        return False
+    try:
+        pad = parts[1] + "=" * (-len(parts[1]) % 4)
+        return json.loads(base64.urlsafe_b64decode(pad)).get("role") == "anon"
+    except (ValueError, json.JSONDecodeError):
+        return False
+
+
+def notice_api(data: dict) -> dict | None:
+    """공지 · 휴무(개선 계획 v18) — yaml 에 notices: true 이고 빌드 환경에 Supabase 주소 · 공개 키가 있을 때만.
+
+    손님 페이지가 열릴 때 공개 함수(0030 site_public — 오늘 보일 공지 · 휴가 날짜만)를 부른다. 공개 키는 원래 공개용이다
+    (앱 화면 코드에도 들어 있다). 서비스 키면 넣지 않는다.
+    """
+    if not data.get("notices"):
+        return None
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+    if not re.fullmatch(r"https://[a-z0-9.-]+", url) or not _is_public_key(key):
+        return None
+    return {"url": url, "key": key, "slug": data["slug"]}
+
+
 def build_one(path: str, dist: str = "dist") -> dict:
     """한 명 빌드. {slug, out_path, warnings} 반환. 실패 시 예외."""
     data = load_yaml(path)
@@ -52,6 +83,11 @@ def build_one(path: str, dist: str = "dist") -> dict:
         raise ValueError(f"{path}: slug 가 없습니다")
 
     warnings = validate.validate(data)  # 필수 누락이면 ValueError
+    api = notice_api(data)
+    if api:
+        data = {**data, "notice_api": api}
+    elif data.get("notices"):
+        warnings = [*warnings, "공지 · 휴무 건너뜀 — 빌드 환경에 SUPABASE_URL · SUPABASE_ANON_KEY(공개 키)가 없다"]
     html = core.render(data)
     check_jsonld(html)
 

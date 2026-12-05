@@ -33,6 +33,11 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: 하예원 프로필을 맨 앞으로
+        env:
+          # 공지 · 휴무(개선 계획 v18) — 손님 페이지가 열릴 때 공개 함수(0030 site_public)를 부른다. 공개 키(anon)만 —
+          # build.py 가 서비스 키면 넣지 않는다. 비어 있으면 공지 없이 빌드된다.
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: python build.py --root designers/hayewoni.yaml
       - uses: actions/upload-pages-artifact@v5
         with:
