@@ -83,6 +83,9 @@ def notice_api(data: dict) -> dict | None:
 # 앱(/site/content, web/lib/site-content.ts)이 고치는 칸만 YAML 위에 덮는다. 사진 · 이름 · 도메인 · 디자인은 YAML 그대로.
 EDIT_KEYS = ("tagline", "specialties", "about", "faq", "booking_url", "instagram")
 EN_EDIT_KEYS = ("tagline", "specialties", "about", "faq")
+# 사진(프로필 · 작업) — 0031 site-photos 버킷의 경로. 앱 서버가 붙이는 모양 그대로만(web/lib/site-content.ts PHOTO_PATH).
+PHOTO_PATH = re.compile(r"[a-z0-9_-]{1,40}/[0-9a-f-]{36}\.(jpg|webp|png)")
+PHOTOS_MAX = 9
 
 
 class ContentError(RuntimeError):
@@ -139,11 +142,25 @@ def _lang_ok(c: dict, keys: tuple[str, ...]) -> bool:
     return loc is None or (isinstance(loc, dict) and all(isinstance(loc.get(k, ""), str) for k in ("address", "directions")))
 
 
+def _photos_ok(content: dict) -> bool:
+    photo = content.get("photo", "")
+    if photo and not (isinstance(photo, str) and PHOTO_PATH.fullmatch(photo)):
+        return False
+    photos = content.get("photos", [])
+    return isinstance(photos, list) and len(photos) <= PHOTOS_MAX and all(
+        isinstance(x, dict) and isinstance(x.get("img"), str) and PHOTO_PATH.fullmatch(x["img"])
+        and isinstance(x.get("caption", ""), str) and len(x.get("caption", "")) <= 80
+        and isinstance(x.get("caption_en", ""), str) and len(x.get("caption_en", "")) <= 120 for x in photos)
+
+
 def merge_content(data: dict, content: dict | None) -> dict:
-    """고친 칸만 YAML 위에 덮는다. 모양이 틀리면 ContentError(배포를 멈춘다)."""
+    """고친 칸만 YAML 위에 덮는다. 모양이 틀리면 ContentError(배포를 멈춘다).
+
+    사진은 경로만 남겨 둔다(_site_photo · _site_photos) — 받아서 손님 페이지 안에 싣는 건 build_one(place_photos).
+    """
     if not content:
         return data
-    if not _lang_ok(content, EDIT_KEYS) or (content.get("en") is not None and not (
+    if not _lang_ok(content, EDIT_KEYS) or not _photos_ok(content) or (content.get("en") is not None and not (
             isinstance(content["en"], dict) and _lang_ok(content["en"], EN_EDIT_KEYS))):
         raise ContentError("고친 내용의 모양이 틀렸다 — 배포를 멈춘다(앱 /site/content 에서 다시 저장)")
     out = dict(data)
@@ -161,6 +178,55 @@ def merge_content(data: dict, content: dict | None) -> dict:
         if isinstance(en.get("location"), dict):
             e["location"] = {**(e.get("location") or {}), **en["location"]}
         out["en"] = e
+    if content.get("photo"):
+        out["_site_photo"] = content["photo"]
+    if content.get("photos"):
+        out["_site_photos"] = content["photos"]
+    return out
+
+
+def fetch_photo(api: dict, path: str) -> bytes:
+    """올린 사진 한 장(0031 site-photos, 공개 주소). 못 받거나 사진이 아니면 ContentError — 사진이 빠진 페이지가 나가지 않게."""
+    import urllib.request
+
+    url = f"{api['url']}/storage/v1/object/public/site-photos/{path}"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url), timeout=20) as r:  # noqa: S310 (빌드 환경의 Supabase 주소)
+            body = r.read(6 * 1024 * 1024 + 1)
+    except Exception as exc:  # noqa: BLE001
+        raise ContentError(f"사진을 못 받았다({path}: {type(exc).__name__}) — 배포를 멈춘다") from exc
+    jpeg, png, webp = body[:3] == b"\xff\xd8\xff", body[:4] == b"\x89PNG", body[:4] == b"RIFF" and body[8:12] == b"WEBP"
+    if len(body) > 6 * 1024 * 1024 or not (jpeg or png or webp):
+        raise ContentError(f"사진이 아니거나 너무 크다({path}) — 배포를 멈춘다")
+    return body
+
+
+def place_photos(data: dict, api: dict | None, out_dir: Path) -> dict:
+    """올린 사진을 받아 손님 페이지 안(img/)에 싣고, 템플릿이 쓰는 칸(photo_url · photos · en.photos)을 채운다."""
+    photo, photos = data.get("_site_photo"), data.get("_site_photos") or []
+    out = {k: v for k, v in data.items() if k not in ("_site_photo", "_site_photos")}
+    if not (photo or photos):
+        return out
+    if not api:
+        raise ContentError("사진을 받을 빌드 환경(SUPABASE_URL)이 없다 — 배포를 멈춘다")
+    img = out_dir / "img"
+    img.mkdir(parents=True, exist_ok=True)
+    base = (out.get("site_url") or "").strip()
+    base = base if base.endswith("/") else (base + "/" if base else "")
+
+    def put(path: str) -> str:
+        name = path.split("/", 1)[1]
+        (img / name).write_bytes(fetch_photo(api, path))
+        return f"{base}img/{name}"   # 사이트 주소가 있으면 절대 주소(og:image · 영어판에서도 맞다)
+
+    if photo:
+        out["photo_url"] = put(photo)
+    if photos:
+        srcs = [put(p["img"]) for p in photos]
+        out["photos"] = [{"src": s, "caption": p.get("caption", "")} for s, p in zip(srcs, photos)]
+        if isinstance(out.get("en"), dict):
+            out["en"] = {**out["en"], "photos": [
+                {"src": s, "caption": p.get("caption_en") or p.get("caption", "")} for s, p in zip(srcs, photos)]}
     return out
 
 
@@ -202,7 +268,7 @@ def build_one(path: str, dist: str = "dist") -> dict:
     if data.get("editable"):
         site = site_api(data)
         if site:
-            data = merge_content(data, fetch_site_content(site))
+            data = place_photos(merge_content(data, fetch_site_content(site)), site, Path(dist) / data["slug"])
             warnings = validate.validate(data)
         else:
             notes.append("앱에서 고친 내용 건너뜀 — 빌드 환경에 SUPABASE_URL · SUPABASE_ANON_KEY(공개 키)가 없다(YAML 그대로)")

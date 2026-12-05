@@ -69,7 +69,7 @@ UI = {
 _EN_OVERLAY_KEYS = (
     "role", "salon", "tagline", "specialties", "about", "faq",
     "knows_about", "portfolio_labels", "menu", "reviews", "style_quiz",
-    "location",
+    "location", "photos",
 )
 
 

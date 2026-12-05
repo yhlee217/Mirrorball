@@ -161,6 +161,13 @@
   .quiz-cta{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:12px;}
   .quiz-again{display:block;margin:12px auto 0;background:none;border:none;color:var(--muted);font-size:12.5px;text-decoration:underline;cursor:pointer;font-family:inherit;}
 {% endif %}
+{% if photos %}
+  /* 작업 사진(개선 계획 v18) — 앱 '내용 고치기'에서 올린 사진. 배포가 받아 img/ 에 싣는다 */
+  .pho-gal{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .pho{margin:0;}
+  .pho img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block;background:var(--soft);}
+  .pho figcaption{font-size:12.5px;color:var(--muted);margin-top:6px;text-align:center;line-height:1.5;}
+{% endif %}
 {% if notice_api %}
   /* 공지 · 휴무(개선 계획 v18 — B안 '소개 아래 카드'). 앱 관리 화면(/site)에서 쓴 공지 · 설정의 휴가 기간을 열 때 읽는다 */
   .ntc{margin:24px 26px 0;text-align:left;background:var(--soft);border-radius:14px;padding:15px 17px;border-left:3px solid var(--accent);}
@@ -267,6 +274,15 @@
           <input class="ba-range" type="range" min="0" max="100" value="50" aria-label="{{ t.ba_aria }}">
         </div>
         {% if item.caption %}<figcaption>{{ item.caption }}</figcaption>{% endif %}
+      </figure>
+      {% endfor %}
+    </div>
+{% elif photos %}
+    <div class="pho-gal">
+      {% for p in photos %}
+      <figure class="pho">
+        <img src="{{ p.src }}" alt="{{ p.caption or display_name }}" loading="lazy">
+        {% if p.caption %}<figcaption>{{ p.caption }}</figcaption>{% endif %}
       </figure>
       {% endfor %}
     </div>

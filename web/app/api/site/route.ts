@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { supabaseServer } from '@/lib/supabase/server';
 import { cleanOffDates } from '@/lib/settings';
 import { cleanNotice, isDay } from '@/lib/site';
-import { cleanContent } from '@/lib/site-content';
+import { PHOTO_BUCKET, cleanContent, photoPaths, type SiteContent } from '@/lib/site-content';
 import { dispatchDeploy } from '@/lib/site-deploy';
 
 /**
@@ -103,8 +103,30 @@ export async function POST(request: Request) {
     case 'content.save': {
       const c = cleanContent(b.content);
       if (!c.ok) return NextResponse.json({ error: c.error }, { status: 400 });
-      const { error } = await auth.from('site_pages').update({ content: c.value }).eq('tenant_id', tid);
+      const raw = (b.content && typeof b.content === 'object' ? b.content : {}) as Record<string, unknown>;
+      const { data: before } = await auth.from('site_pages').select('content').eq('tenant_id', tid).maybeSingle();
+      const old = ((before as { content: SiteContent | null } | null)?.content ?? null);
+      // 사진 칸을 모르는 예전 화면이 저장해도 사진이 지워지지 않게 — 보내지 않은 칸은 그대로 둔다.
+      const next: SiteContent = { ...c.value };
+      if (!('photo' in raw) && old?.photo) next.photo = old.photo;
+      if (!('photos' in raw) && old?.photos?.length) next.photos = old.photos;
+      // 사진은 그 매장 자리(slug/)에 올린 것만 — 다른 매장 사진을 가리키지 못하게.
+      const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+        auth: { persistSession: false },
+      });
+      const now = photoPaths(next);
+      if (now.length) {
+        const { data: t } = await admin.from('tenants').select('slug').eq('id', tid).maybeSingle();
+        const slug = (t as { slug: string } | null)?.slug ?? '';
+        if (!slug || now.some((p) => !p.startsWith(`${slug}/`))) {
+          return NextResponse.json({ error: '사진을 다시 올려 주세요' }, { status: 400 });
+        }
+      }
+      const { error } = await auth.from('site_pages').update({ content: next }).eq('tenant_id', tid);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      // 안 쓰게 된 사진은 저장소에서 지운다(손님 페이지는 배포 때 받아 둔 사본을 쓴다). 실패해도 저장은 된 것.
+      const gone = photoPaths(old).filter((p) => !now.includes(p));
+      if (gone.length) await admin.storage.from(PHOTO_BUCKET).remove(gone).catch(() => null);
       // 배포를 바로 한 번 — 토큰이 없거나 실패하면 저장만(다음 배포 때 반영). 돌렸으면 그 시각을 남긴다(화면 표시).
       const published = await dispatchDeploy();
       if (published) {

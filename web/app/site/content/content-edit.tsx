@@ -3,15 +3,19 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  EN_KEY_WORD, LIMIT, cleanContent, markEnCheck,
-  type EnKey, type Faq, type Lang, type SiteContent, type Spec,
+  EN_KEY_WORD, LIMIT, PHOTOS_MAX, cleanContent, markEnCheck, photoUrl,
+  type EnKey, type Faq, type Lang, type Photo, type SiteContent, type Spec,
 } from '@/lib/site-content';
+import { shrinkPhoto } from '@/lib/photo-shrink';
+
+const SB = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 
 /**
  * 손님 페이지 내용 고치기(개선 계획 v18 P1) — 손님 화면(hayewoni.com, templates/profile.html.j2)과 같은 모양 · 순서로 그리고,
  * 점선 칸을 누르면 그 자리에서 고친다(12.5 운영자 요청 '너무 생긴 게 달라서 불편 — 사용자 화면이랑 비슷한 UI 에서 수정만').
- * 이름 · 직함 · 매장 · 작업 칸은 보이기만 한다(view, 배포가 content.json 에 함께 올린다). 사진은 앱 보안 정책(img-src)상
- * 그리지 않고 첫 글자로 둔다. 한국어를 고친 칸은 English 쪽에 '영어도 확인'이 붙는다.
+ * 이름 · 직함 · 매장은 보이기만 한다(view, 배포가 content.json 에 함께 올린다). 사진(프로필 · 작업)은 여기서 올린다 — 폰에서
+ * 줄여(lib/photo-shrink) /api/site/photo 로. 저장소에 있던 예전 프로필 사진(네이버 예약)은 앱 보안 정책(img-src)상 그리지 않고
+ * 첫 글자로 둔다. 한국어를 고친 칸은 English 쪽에 '영어도 확인'이 붙는다.
  */
 export type View = {
   display_name: string;
@@ -86,6 +90,7 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
   const [focus, setFocus] = useState('');
   const [enDone, setEnDone] = useState<EnKey[]>([]);
   const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const domain = siteUrl.replace(/^https:\/\//, '').replace(/\/$/, '');
 
@@ -122,6 +127,51 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
     </>
   ) : null);
 
+  /** 폰에서 줄여 올린다 — 버킷 경로를 돌려준다. */
+  async function upload(file: File): Promise<string> {
+    const blob = await shrinkPhoto(file);
+    const fd = new FormData();
+    fd.append('tenant_id', tenantId);
+    fd.append('file', blob, 'photo.jpg');
+    const r = await fetch('/api/site/photo', { method: 'POST', body: fd });
+    const j = (await r.json().catch(() => ({}))) as { error?: string; path?: string };
+    if (!r.ok || !j.path) throw new Error(j.error || `사진을 올리지 못했어요(${r.status})`);
+    return j.path;
+  }
+  async function pickProfile(files: FileList | null) {
+    const f = files?.[0];
+    if (!f) return;
+    setBusy('profile');
+    try {
+      const path = await upload(f);
+      setC((s) => ({ ...s, photo: path }));
+      say('사진을 올렸어요 — 저장하면 손님 페이지에도 바뀌어요');
+    } catch (e) {
+      say((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  }
+  async function pickWork(files: FileList | null) {
+    const list = Array.from(files ?? []).slice(0, PHOTOS_MAX - (c.photos?.length ?? 0));
+    if (!list.length) return;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        setBusy(`올리는 중 ${i + 1}/${list.length}`);
+        const path = await upload(list[i]);
+        setC((s) => ({ ...s, photos: [...(s.photos ?? []), { img: path, caption: '' }] }));
+      }
+      say('사진을 올렸어요 — 사진 아래 한 줄(시술 이름)을 적고 저장해 주세요');
+    } catch (e) {
+      say((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  }
+  const photos = c.photos ?? [];
+  const setPhoto = (i: number, p: Partial<Photo>) =>
+    setC((s) => ({ ...s, photos: (s.photos ?? []).map((x, j) => (j === i ? { ...x, ...p } : x)) }));
+
   async function save() {
     const out = cleanContent({ ...c, en_check: check });
     if (!out.ok) return say(out.error);
@@ -130,7 +180,11 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
       const r = await fetch('/api/site', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'content.save', tenant_id: tenantId, content: out.value }),
+        // 사진 칸은 비어 있어도 보낸다 — 서버가 '사진을 뺐다'와 '사진 칸을 모르는 예전 화면'을 가른다.
+        body: JSON.stringify({
+          action: 'content.save', tenant_id: tenantId,
+          content: { ...out.value, photo: out.value.photo ?? '', photos: out.value.photos ?? [] },
+        }),
       });
       const j = (await r.json().catch(() => ({}))) as { error?: string; published?: boolean };
       if (!r.ok) return say(j.error || `저장하지 못했어요(${r.status})`);
@@ -169,7 +223,16 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
 
       <div className="pe-wrap">
         <header className="pe-h">
-          <div className="pe-ava" aria-hidden="true">{(view.display_name || domain).slice(0, 1)}</div>
+          <label className={'pe-ava' + (c.photo ? ' has' : '')} aria-label="프로필 사진 바꾸기">
+            {c.photo ? <img src={photoUrl(SB, c.photo)} alt="" /> : <span aria-hidden="true">{(view.display_name || domain).slice(0, 1)}</span>}
+            <input type="file" accept="image/*" hidden disabled={!!busy} onChange={(e) => { pickProfile(e.target.files); e.target.value = ''; }} />
+            <span className="pe-ava-cam">{busy === 'profile' ? '…' : '사진'}</span>
+          </label>
+          <div className="pe-ava-note">
+            {c.photo ? (
+              <button type="button" className="pe-link" onClick={() => setC((s) => ({ ...s, photo: '' }))}>원래 사진(네이버 예약)으로</button>
+            ) : '지금은 네이버 예약 사진이 보여요 · 동그라미를 눌러 바꿔요'}
+          </div>
           <h1>{view.display_name}</h1>
           {view.korean_name ? <div className="pe-ko">{view.korean_name}</div> : null}
           {role ? <div className="pe-role">{role}</div> : null}
@@ -243,11 +306,39 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
           ) : null}
         </section>
 
-        <section className="pe-ro-sec">
+        <section>
           <div className="pe-eye">Portfolio</div>
           <h2>{t.h2_portfolio}</h2>
-          <div className="pe-gal">{labels.map((l, i) => <div key={i}>{l}</div>)}</div>
-          <div className="pe-ro">작업 사진 칸은 여기서 바꾸지 않아요</div>
+          {photos.length ? (
+            <div className="pe-pho">
+              {photos.map((ph, i) => (
+                <figure key={ph.img} className={focus === `p${i}` ? 'on' : ''}>
+                  <img src={photoUrl(SB, ph.img)} alt="" onClick={() => setFocus(`p${i}`)} />
+                  <Edit className="pe-cap" value={en ? ph.caption_en ?? '' : ph.caption} max={en ? LIMIT.captionEn : LIMIT.caption}
+                    label={`작업 사진 ${i + 1} 설명`} placeholder={en ? ph.caption || 'caption' : '시술 이름(예: 레이어드컷)'}
+                    onFocus={() => setFocus(`p${i}`)} onChange={(x) => setPhoto(i, en ? { caption_en: x } : { caption: x })} />
+                  {focus === `p${i}` && !en ? (
+                    <Tools i={i} n={photos.length} what="사진"
+                      onMove={(d) => { setC((s) => ({ ...s, photos: move(s.photos ?? [], i, d) })); setFocus(`p${i + d}`); }}
+                      onDel={() => { setC((s) => ({ ...s, photos: (s.photos ?? []).filter((_, j) => j !== i) })); setFocus(''); }} />
+                  ) : null}
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <div className="pe-gal pe-dim">{labels.map((l, i) => <div key={i}>{l}</div>)}</div>
+          )}
+          {!en && photos.length < PHOTOS_MAX ? (
+            <label className={'pe-add pe-up' + (busy && busy !== 'profile' ? ' busy' : '')}>
+              {busy && busy !== 'profile' ? busy : `＋ 작업 사진 올리기 (${photos.length}/${PHOTOS_MAX})`}
+              <input type="file" accept="image/*" multiple hidden disabled={!!busy}
+                onChange={(e) => { pickWork(e.target.files); e.target.value = ''; }} />
+            </label>
+          ) : null}
+          <div className="pe-ro">
+            {photos.length ? '' : '사진을 올리면 이 자리가 사진으로 바뀌어요(지금 손님 화면엔 준비 문구가 보여요). '}
+            손님 얼굴이 나온 사진은 그 손님이 동의한 것만 올려 주세요. 사진 속 위치 정보는 지우고 올라가요.
+          </div>
         </section>
 
         <section>

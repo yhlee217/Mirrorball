@@ -175,8 +175,11 @@ def test_fetch_reads_content_and_treats_404_as_not_yet():
 def test_save_checks_input_writes_with_the_users_rights_then_dispatches():
     src = (WEB / "app" / "api" / "site" / "route.ts").read_text(encoding="utf-8")
     body = src[src.index("case 'content.save'"):src.index("default:")]
-    assert body.index("cleanContent(b.content)") < body.index(".update({ content: c.value })") < body.index("dispatchDeploy()")
-    assert "auth.from('site_pages').update({ content" in body and "admin" not in body          # 고친 내용은 로그인한 계정 권한으로
+    upd = body.index("auth.from('site_pages').update({ content: next })")                   # 고친 내용은 로그인한 계정 권한으로
+    assert body.index("cleanContent(b.content)") < body.index("p.startsWith(`${slug}/`)") < upd < body.index("dispatchDeploy()")
+    assert "admin.from('site_pages')" not in body
+    assert upd < body.index(".storage.from(PHOTO_BUCKET).remove(gone)")                        # 안 쓰게 된 사진은 저장 뒤에 지운다
+    assert "if (!('photos' in raw) && old?.photos?.length) next.photos = old.photos;" in body   # 예전 화면이 사진을 지우지 않게
     assert "if (published)" in body and "publish_requested_at" in body
 
 
