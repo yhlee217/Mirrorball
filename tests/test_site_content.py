@@ -179,6 +179,17 @@ def test_save_checks_input_writes_with_the_users_rights_then_dispatches():
     assert "if (published)" in body and "publish_requested_at" in body
 
 
+def test_editor_files_are_not_ignored_by_git():
+    """.gitignore 의 content/ 가 화면 코드(web/app/site/content)를 삼켜 커밋에서 빠진 적이 있다(12.5)."""
+    import subprocess
+
+    if not shutil.which("git"):
+        pytest.skip("git 이 없다")
+    files = ["web/app/site/content/page.tsx", "web/app/site/content/content-edit.tsx"]
+    r = subprocess.run(["git", "check-ignore", *files], cwd=ROOT, capture_output=True, text=True)
+    assert r.stdout.strip() == ""                                                       # 하나도 무시되지 않는다
+
+
 def test_editor_and_old_profile_pages_point_to_one_place():
     page = (WEB / "app" / "site" / "content" / "page.tsx").read_text(encoding="utf-8")
     assert "await requireUser()" in page and "if (!pages.length) notFound();" in page

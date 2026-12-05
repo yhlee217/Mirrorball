@@ -15,6 +15,8 @@ secrets/*
 !secrets/instagram.example.yaml
 !secrets/deploy.env.example
 content/
+# 앱 화면 '내용 고치기'(/site/content, 개선 계획 v18 P1)는 코드다 — 위 content/ 에 걸리지 않게
+!web/app/site/content/
 __pycache__/
 *.pyc
 *.log
