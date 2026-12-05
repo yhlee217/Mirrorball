@@ -9,6 +9,7 @@
 | 무엇 | 어디서 | 메모 |
 |---|---|---|
 | 앱 | `web/` → Cloudflare Pages | 브랜치 `claude/charming-planck-hmgazi` 에 푸시되면 몇 분 뒤 배포 |
+| 손님용 프로필 | GitHub Pages `deploy-github-pages`, 푸시마다 → https://hayewoni.com/ | 하예원 부원장 프로필(영어 `/en/`). 도메인은 가비아(2026-12-05 구입, 1년) — **자동 연장을 켜 둔다**(만료되면 페이지가 사라진다). 연결은 저장소 Settings → Pages → Custom domain. 옛 github.io 주소는 새 도메인으로 넘어간다 |
 | 데이터 | Supabase | 손님 이름 · 번호는 매장 키로 암호화(`pii_enc`) — 화면만 푼다 |
 | 수집 | 매장 맥(국내 IP), 매주 일요일 14시 — **2026-11-23부터 쉼** | **운영자 결정으로 멈춤**(약관 리스크(`LAUNCH.md`) · 맥 운영 부담 — 맥에서 `launchctl unload` 로 일요일 수집 · 밀린 수집을 내림). 앱은 10.21까지 데이터로 열린다. HandSOS 엔 엑셀 내보내기가 없어 파일 올리기 길은 없다(§7 확인된 사실). 다시 켜려면 맥 `bash scripts/mac/install_schedule.sh collect` + 감시의 `COLLECT_PAUSED` 비우기 — **켜기 전에 맥 로그부터**(`~/Library/Logs/Mirrorball/collect.out.log`): 11.24 감시에서 10.21 뒤 수집 기록은 없는데 백업은 최근 8일 안에 돌았다 → 맥은 켜져 있었고 수집만 기록 없이 실패했을 수 있다. 켜 있을 땐 HandSOS → Supabase, 주 1회, 맥이 꺼져 있었으면 다음 로그인 때 밀린 수집(`worker/catchup.py`) |
 | 백업 | 같은 맥, 수집 뒤 | 앱에만 있는 데이터(메모 · 노쇼 표시 · 연락 기록 등)를 암호화해 주 1회 — **수집과 함께 쉼**(11.23). 따로 돌리려면 맥에서 `.venv/bin/python worker/backup.py` |

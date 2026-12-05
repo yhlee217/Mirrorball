@@ -163,6 +163,8 @@ def build_context(data: dict, lang: str = "ko") -> dict:
     data = _overlay_lang(data, lang)
 
     ctx = dict(data)
+    if lang == "en" and (data.get("site_url") or "").strip():
+        ctx["site_url"] = data["site_url"].strip().rstrip("/") + "/en/"   # 영어판 og:url 은 영어판 주소(build.py en_url 과 같다)
     booking = (data.get("booking_url") or "").strip()
     tagline = (data.get("tagline") or "").strip()
     loc = data.get("location") or {}

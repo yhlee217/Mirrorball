@@ -22,6 +22,8 @@ python gen_profile.py designers/_briefs/{slug}.yaml --prompt   # (키 없을 때
 # (b) 발행 — KO + (en 블록 있으면) EN, SEO·JSON-LD 포함
 python build.py designers/{slug}.yaml        # 또는 --all
 # push 하면 GitHub Actions 가 자동 배포 (Settings→Pages: GitHub Actions)
+# 배포는 하예원 프로필만 도메인 맨 앞으로: python build.py --root designers/hayewoni.yaml → https://hayewoni.com/
+#   (2026-12-05 도메인 구입 — 가비아. 도메인 연결은 Settings → Pages → Custom domain, 자동 연장을 켜 둔다)
 ```
 
 ## 2. AI 노출 진단 (월 1회 등)

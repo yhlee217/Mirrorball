@@ -2,11 +2,12 @@
 """미용사 프로필 정적 사이트 생성기 — CLI 빌드 엔트리.
 
 사용법:
-    python build.py designers/hayewoni.yaml   # 한 명
-    python build.py --all                      # designers/*.yaml 전부
+    python build.py designers/hayewoni.yaml          # 한 명
+    python build.py --all                             # designers/*.yaml 전부
+    python build.py --root designers/hayewoni.yaml   # 한 명을 사이트 맨 앞으로(커스텀 도메인 — 배포가 쓰는 것)
 
-YAML 로드 → 검증 → core.render → dist/{slug}/index.html.
-배포는 dist/ 를 Netlify drop / GitHub Pages 에 수동 업로드.
+YAML 로드 → 검증 → core.render → dist/{slug}/index.html(--root 면 dist/index.html, 옛 dist/{slug}/ 엔 이동 페이지).
+배포: push 하면 GitHub Actions(deploy-github-pages)가 --root 로 빌드해 https://hayewoni.com/ 에 발행한다.
 """
 
 from __future__ import annotations
@@ -99,6 +100,48 @@ def build_one(path: str, dist: str = "dist") -> dict:
     }
 
 
+def _redirect_page(to: str, canonical: str) -> str:
+    """옛 주소에 남기는 이동 페이지. to 는 상대 경로라 도메인을 GitHub 에 넣기 전(github.io/Mirrorball/)에도 맞다."""
+    from html import escape
+
+    canon = f'<link rel="canonical" href="{escape(canonical)}">\n' if canonical else ""
+    return (
+        '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="UTF-8">\n'
+        '<meta name="robots" content="noindex">\n'
+        f"{canon}"
+        f'<meta http-equiv="refresh" content="0; url={to}">\n'
+        f"<script>location.replace({json.dumps(to)} + location.search + location.hash);</script>\n"
+        "<title>새 주소로 옮겼어요</title>\n</head>\n"
+        f'<body><p><a href="{to}">새 주소로 이동</a></p></body>\n</html>\n'
+    )
+
+
+def publish_root(built: dict, dist: str = "dist") -> Path:
+    """한 명을 사이트 맨 앞으로 — 커스텀 도메인(2026-12-05 hayewoni.com). 새 첫 화면 경로를 돌려준다.
+
+    dist/{slug}/ 의 결과물(한국어 · en/ · QR)을 dist/ 로 옮기고, dist/{slug}/ · dist/{slug}/en/ 엔 이동 페이지만 남긴다.
+    옛 주소(…github.io/Mirrorball/{slug}/)로 오면 GitHub 이 새 도메인의 /{slug}/ 로 보내고, 이동 페이지가 맨 앞으로
+    보낸다. 이동은 상대 경로('../')라 도메인을 GitHub 에 넣기 전(github.io/Mirrorball/{slug}/ → /Mirrorball/)에도 맞다.
+    """
+    import shutil
+
+    root = Path(dist)
+    src = root / built["slug"]
+    for p in list(src.iterdir()):
+        dst = root / p.name
+        if dst.is_dir():
+            shutil.rmtree(dst)
+        elif dst.exists():
+            dst.unlink()
+        shutil.move(str(p), str(dst))
+    (src / "index.html").write_text(_redirect_page("../", built.get("site_url", "")), encoding="utf-8")
+    if (root / "en" / "index.html").exists():
+        (src / "en").mkdir(exist_ok=True)
+        (src / "en" / "index.html").write_text(
+            _redirect_page("../../en/", built.get("en_url", "")), encoding="utf-8")
+    return root / "index.html"
+
+
 def write_site_files(built: list[dict], dist: str = "dist") -> list[Path]:
     """robots.txt 항상 + site_url 있는 프로필로 sitemap.xml 생성."""
     from urllib.parse import urlparse
@@ -133,7 +176,13 @@ def write_site_files(built: list[dict], dist: str = "dist") -> list[Path]:
 def main() -> None:
     args = sys.argv[1:]
     if not args:
-        raise SystemExit("사용법: python build.py designers/{slug}.yaml | --all")
+        raise SystemExit("사용법: python build.py designers/{slug}.yaml | --all | --root designers/{slug}.yaml")
+
+    root = args[0] == "--root"
+    if root:
+        args = args[1:]
+        if len(args) != 1 or args[0].startswith("--"):
+            raise SystemExit("--root 는 한 명만: python build.py --root designers/{slug}.yaml")
 
     if args[0] == "--all":
         paths = sorted(glob.glob("designers/*.yaml"))
@@ -154,6 +203,11 @@ def main() -> None:
         except Exception as exc:
             failed.append((p, str(exc)))
             print(f"✗ {p}\n    {exc}")
+
+    if root and built:
+        r = built[0]
+        r["out_path"] = publish_root(r)
+        print(f"✓ 맨 앞으로 → {r['out_path']} (옛 dist/{r['slug']}/ 엔 이동 페이지)")
 
     site_files = write_site_files(built) if built else []
     for p in site_files:

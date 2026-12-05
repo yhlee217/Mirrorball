@@ -32,12 +32,14 @@ Python 3.11+, Windows/WSL 동작. 출력물(`dist/`, `runs/`, `content/`)은 `.g
 ```bash
 python build.py designers/hayewoni.yaml   # 한 명 → dist/hayewoni/index.html
 python build.py --all                      # designers/*.yaml 전부 + sitemap/robots
+python build.py --root designers/hayewoni.yaml   # 한 명을 맨 앞으로 → dist/index.html (배포가 쓰는 것)
 ```
 
 - 입력: `designers/{slug}.yaml` (전체 예시: `designers/minji.yaml`)
 - 자동: schema.org JSON-LD(Person·FAQPage), `<title>`/`description`, OG/Twitter 메타
 - 선택 모듈: `portfolio`(전후 갤러리)·`menu`(메뉴판)·`reviews`(후기)·`style_quiz`(스타일 찾기)
-- 배포: `dist/` 를 Netlify drop / GitHub Pages 에 수동 업로드 (자동배포 없음)
+- 배포: push 하면 GitHub Actions(`deploy-github-pages`)가 하예원 프로필을 https://hayewoni.com/ 맨 앞에 발행한다
+  (2026-12-05 도메인 연결 — 옛 github.io 주소는 새 도메인으로 넘어가고, 옛 경로 `/hayewoni/` 는 맨 앞으로 이동)
 
 핵심 코드: `build.py`(CLI) · `core.py`(`render(data)->str`) · `schema.py` · `validate.py`
 

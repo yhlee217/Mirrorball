@@ -1,8 +1,11 @@
 name: deploy-github-pages
 
-# 손님용 프로필을 빌드해 GitHub Pages 로 발행.
-# 최초 1회: 저장소 Settings → Pages → Source 를 "GitHub Actions" 로 설정하면 라이브됩니다.
-# 발행 주소(프로젝트 페이지): https://yhlee217.github.io/Mirrorball/hayewoni/
+# 하예원 부원장 손님용 프로필을 빌드해 GitHub Pages 로 발행.
+# 발행 주소: https://hayewoni.com/ (영어 /en/) — 2026-12-05 도메인 구입(가비아). 프로필이 도메인 맨 앞에 바로 뜬다.
+# 도메인 연결은 저장소 Settings → Pages → Custom domain — Actions 로 배포하면 CNAME 파일은 쓰이지 않는다.
+# 옛 주소(https://yhlee217.github.io/Mirrorball/hayewoni/)는 GitHub 이 새 도메인의 /hayewoni/ 로 보내고, 거기 남긴
+# 이동 페이지가 맨 앞으로 보낸다(build.py publish_root — 상대 경로라 도메인을 넣기 전에도 맞다).
+# 견본 프로필(minji · suaa)과 예전 원장 앱 MVP(app/)는 이 도메인에 올리지 않는다.
 
 on:
   push:
@@ -29,19 +32,8 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python build.py --all
-      - name: 원장 앱(MVP) 포함
-        run: mkdir -p dist/app && cp -r app/* dist/app/ && echo "app → dist/app"
-      - name: 발행 메모(루트 안내 페이지)
-        run: |
-          test -f dist/index.html || cat > dist/index.html <<'HTML'
-          <!doctype html><meta charset="utf-8"><title>Mirrorball</title>
-          <ul><li><a href="./hayewoni/">하예원 · 살롱톤 (프로필)</a></li>
-          <li><a href="./minji/">김민지 (프로필)</a></li>
-          <li><a href="./app/">원장 컨시어지 앱 (MVP)</a></li></ul>
-          HTML
-      - name: 커스텀 도메인 적용(있으면)
-        run: test -f CNAME && cp CNAME dist/CNAME && echo "CNAME → $(cat CNAME)" || echo "CNAME 없음(기본 github.io 사용)"
+      - name: 하예원 프로필을 맨 앞으로
+        run: python build.py --root designers/hayewoni.yaml
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
