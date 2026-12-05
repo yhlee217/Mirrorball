@@ -73,7 +73,9 @@ def test_upload_route_checks_origin_login_file_and_site_before_the_server_key():
                                     "file.size > MAX_BYTES", "sniff(new Uint8Array(", ".from('site_pages').select('tenant_id')",
                                     "SUPABASE_SERVICE_ROLE_KEY", ".storage.from(PHOTO_BUCKET).upload(")]
     assert order == sorted(order)
-    assert "new URL(origin).host === host" in src and "request.url" not in src.split("export async function POST")[0].split("export function sameSite")[1]
+    gate = src[src.index("function sameSite("):src.index("export async function POST")]
+    assert "new URL(origin).host === host" in gate and "request.url)" not in gate              # 실행 환경이 다시 적은 주소는 안 본다
+    assert "export function sameSite" not in src                                                # 라우트 파일은 정해진 이름만 내보낸다
     assert "upsert: false" in src and "crypto.randomUUID()" in src and "/^[a-z0-9_-]{1,40}$/.test(slug)" in src
     shrink = (WEB / "lib" / "photo-shrink.ts").read_text(encoding="utf-8")
     assert "SHRINK_MAX = 1600" in shrink and "'image/jpeg', quality" in shrink
