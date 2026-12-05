@@ -61,19 +61,125 @@ def _is_public_key(key: str) -> bool:
         return False
 
 
+def site_api(data: dict) -> dict | None:
+    """빌드 환경의 Supabase 주소 · 공개 키(개선 계획 v18) — 없거나 서비스 키면 None."""
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+    if not re.fullmatch(r"https://[a-z0-9.-]+", url) or not _is_public_key(key):
+        return None
+    return {"url": url, "key": key, "slug": data["slug"]}
+
+
 def notice_api(data: dict) -> dict | None:
     """공지 · 휴무(개선 계획 v18) — yaml 에 notices: true 이고 빌드 환경에 Supabase 주소 · 공개 키가 있을 때만.
 
     손님 페이지가 열릴 때 공개 함수(0030 site_public — 오늘 보일 공지 · 휴가 날짜만)를 부른다. 공개 키는 원래 공개용이다
     (앱 화면 코드에도 들어 있다). 서비스 키면 넣지 않는다.
     """
-    if not data.get("notices"):
-        return None
-    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
-    key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
-    if not re.fullmatch(r"https://[a-z0-9.-]+", url) or not _is_public_key(key):
-        return None
-    return {"url": url, "key": key, "slug": data["slug"]}
+    return site_api(data) if data.get("notices") else None
+
+
+# ── 앱에서 고친 내용(개선 계획 v18 P1) ─────────────────────────────────────────
+# 앱(/site/content, web/lib/site-content.ts)이 고치는 칸만 YAML 위에 덮는다. 사진 · 이름 · 도메인 · 디자인은 YAML 그대로.
+EDIT_KEYS = ("tagline", "specialties", "about", "faq", "booking_url", "instagram")
+EN_EDIT_KEYS = ("tagline", "specialties", "about", "faq")
+
+
+class ContentError(RuntimeError):
+    """고친 내용을 못 읽었거나 모양이 틀렸다 — 배포를 멈춘다(지난 페이지가 그대로 남는다)."""
+
+
+def fetch_site_content(api: dict) -> dict | None:
+    """앱에서 고친 내용(0030 site_content, 공개 키). 고친 적 없으면 None — 저장소 YAML 그대로.
+
+    함수가 없으면(404 — 0030 전) None. 그 밖의 실패(DB 가 멈춤 · 네트워크)는 ContentError — 고친 내용이 예전 YAML 로
+    되돌아간 페이지가 배포되지 않게 빌드를 멈춘다.
+    """
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(
+        api["url"] + "/rest/v1/rpc/site_content",
+        data=json.dumps({"p_slug": api["slug"]}).encode("utf-8"),
+        headers={"apikey": api["key"], "Authorization": "Bearer " + api["key"], "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310 (빌드 환경의 Supabase 주소)
+            body = json.loads(r.read().decode("utf-8") or "null")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise ContentError(f"고친 내용을 못 읽었다(HTTP {exc.code}) — 배포를 멈춘다") from exc
+    except Exception as exc:  # noqa: BLE001
+        raise ContentError(f"고친 내용을 못 읽었다({type(exc).__name__}) — 배포를 멈춘다") from exc
+    content = body.get("content") if isinstance(body, dict) else None
+    return content if isinstance(content, dict) else None
+
+
+def _lang_ok(c: dict, keys: tuple[str, ...]) -> bool:
+    def strs(v):
+        return isinstance(v, list) and all(isinstance(x, str) and len(x) <= 1000 for x in v)
+
+    def objs(v, need):
+        return isinstance(v, list) and len(v) <= 20 and all(
+            isinstance(x, dict) and all(isinstance(x.get(k), str) and len(x[k]) <= 1500 for k in need) for x in v)
+
+    checks = {
+        "tagline": lambda v: isinstance(v, str) and 0 < len(v) <= 600,
+        "specialties": lambda v: objs(v, ("name", "desc")) and len(v) > 0,
+        "about": lambda v: strs(v) and len(v) > 0,
+        "faq": lambda v: objs(v, ("q", "a")),
+        "booking_url": lambda v: isinstance(v, str) and re.fullmatch(r"https://[^\s\"'<>]+", v) is not None,
+        "instagram": lambda v: isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9._]{1,30}", v) is not None,
+    }
+    if any(k in c and not checks[k](c[k]) for k in keys):
+        return False
+    loc = c.get("location")
+    return loc is None or (isinstance(loc, dict) and all(isinstance(loc.get(k, ""), str) for k in ("address", "directions")))
+
+
+def merge_content(data: dict, content: dict | None) -> dict:
+    """고친 칸만 YAML 위에 덮는다. 모양이 틀리면 ContentError(배포를 멈춘다)."""
+    if not content:
+        return data
+    if not _lang_ok(content, EDIT_KEYS) or (content.get("en") is not None and not (
+            isinstance(content["en"], dict) and _lang_ok(content["en"], EN_EDIT_KEYS))):
+        raise ContentError("고친 내용의 모양이 틀렸다 — 배포를 멈춘다(앱 /site/content 에서 다시 저장)")
+    out = dict(data)
+    for k in EDIT_KEYS:
+        if k in content:
+            out[k] = content[k]
+    if isinstance(content.get("location"), dict):
+        out["location"] = {**(data.get("location") or {}), **content["location"]}
+    en = content.get("en")
+    if isinstance(en, dict) and isinstance(data.get("en"), dict):
+        e = dict(data["en"])
+        for k in EN_EDIT_KEYS:
+            if k in en:
+                e[k] = en[k]
+        if isinstance(en.get("location"), dict):
+            e["location"] = {**(e.get("location") or {}), **en["location"]}
+        out["en"] = e
+    return out
+
+
+def content_snapshot(data: dict) -> dict:
+    """지금 페이지에 나간 고칠 수 있는 칸(content.json) — 앱이 처음 고칠 때 여기서 시작하고, 사라진 내용을 되살릴 때도 쓴다."""
+    def lang(d: dict) -> dict:
+        loc = d.get("location") or {}
+        return {
+            "tagline": (d.get("tagline") or "").strip(),
+            "specialties": [{k: v for k, v in s.items() if k in ("name", "desc", "signature")} for s in d.get("specialties") or []],
+            "about": list(d.get("about") or []),
+            "faq": [{"q": f.get("q", ""), "a": f.get("a", "")} for f in d.get("faq") or []],
+            "location": {"address": loc.get("address", ""), "directions": loc.get("directions", "")},
+        }
+
+    snap = {**lang(data), "booking_url": data.get("booking_url", ""), "instagram": data.get("instagram", "")}
+    if isinstance(data.get("en"), dict):
+        snap["en"] = lang(data["en"])
+    return snap
 
 
 def build_one(path: str, dist: str = "dist") -> dict:
@@ -83,17 +189,28 @@ def build_one(path: str, dist: str = "dist") -> dict:
         raise ValueError(f"{path}: slug 가 없습니다")
 
     warnings = validate.validate(data)  # 필수 누락이면 ValueError
+    notes: list[str] = []   # 빌드 환경 안내(데이터 경고가 아니다) — 로컬 빌드엔 Supabase 가 없다
+    if data.get("editable"):
+        site = site_api(data)
+        if site:
+            data = merge_content(data, fetch_site_content(site))
+            warnings = validate.validate(data)
+        else:
+            notes.append("앱에서 고친 내용 건너뜀 — 빌드 환경에 SUPABASE_URL · SUPABASE_ANON_KEY(공개 키)가 없다(YAML 그대로)")
     api = notice_api(data)
     if api:
         data = {**data, "notice_api": api}
     elif data.get("notices"):
-        warnings = [*warnings, "공지 · 휴무 건너뜀 — 빌드 환경에 SUPABASE_URL · SUPABASE_ANON_KEY(공개 키)가 없다"]
+        notes.append("공지 · 휴무 건너뜀 — 빌드 환경에 SUPABASE_URL · SUPABASE_ANON_KEY(공개 키)가 없다")
     html = core.render(data)
     check_jsonld(html)
 
     out = Path(dist) / data["slug"] / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
+    if data.get("editable"):   # 앱이 처음 고칠 때 시작점 · 되살리기용(개선 계획 v18 P1)
+        (out.parent / "content.json").write_text(
+            json.dumps(content_snapshot(data), ensure_ascii=False, indent=1), encoding="utf-8")
 
     # 상대경로 photo_url(예: assets/x.jpg)이면 designers/ 의 원본을 dist 로 복사.
     warnings = list(warnings)
@@ -131,6 +248,7 @@ def build_one(path: str, dist: str = "dist") -> dict:
         "slug": data["slug"],
         "out_path": out,
         "warnings": warnings,
+        "notes": notes,
         "site_url": site_url,
         "en_url": en_url,
     }
@@ -236,6 +354,8 @@ def main() -> None:
             print(f"✓ {r['slug']:<14} → {r['out_path']}")
             for w in r["warnings"]:
                 print(f"    ⚠ {w}")
+            for n in r.get("notes", []):
+                print(f"    ℹ {n}")
         except Exception as exc:
             failed.append((p, str(exc)))
             print(f"✗ {p}\n    {exc}")

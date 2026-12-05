@@ -551,10 +551,11 @@ button.cta-b{border:none;padding:0;font-family:inherit;cursor:pointer}   /* 📤
 .site-card.sm .site-card-h{font-size:13px}
 .site-card-d{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--accent-d);margin-top:4px}
 .site-card-b{font-size:12.5px;color:var(--muted);margin:4px 0 0;line-height:1.55;white-space:pre-line}
-.site-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.site-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
 .site-act{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:13px;
   padding:12px 6px 10px;color:var(--accent-d);font-size:13px;font-weight:800;font-family:inherit;cursor:pointer;min-height:72px}
 .site-act .ai{display:flex;color:var(--accent)}
+a.site-act{text-decoration:none}
 .site-act.on{border-color:var(--accent);background:var(--soft)}
 .site-form{padding:0 15px 15px}
 .site-form .ch{padding:13px 0 8px}
@@ -575,12 +576,31 @@ button.cta-b{border:none;padding:0;font-family:inherit;cursor:pointer}   /* 📤
 .site-st.next{background:#F2EAD8;color:var(--gold-ink)}
 .site-st.past{background:var(--soft);color:var(--muted)}
 .site-dim{opacity:.6}
+.li-link .bd > .nm,.li-link .bd > .sub{display:block}
+.site-en{font-size:11.5px;font-weight:800;color:var(--gold-ink);background:#F2EAD8;border-radius:20px;padding:1px 7px;margin-left:6px;white-space:nowrap}
 .site-past > summary{cursor:pointer}
 .site-sw{position:relative;width:46px;height:28px;border-radius:20px;border:none;background:#D8D0C4;cursor:pointer;flex:none;padding:0}
 .site-sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;
   box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s ease}
 .site-sw.on{background:var(--accent)}
 .site-sw.on::after{left:21px}
+/* 내용 고치기(/site/content) — 칸마다 카드, 목록은 줄마다 위 · 아래 · 지우기 */
+.ce-card{padding:2px 15px 14px}
+.ce-h{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.5px;padding:12px 0 8px}
+.ce-ok{font-size:12px;font-weight:800;font-family:inherit;color:var(--accent-d);background:var(--soft);border:none;border-radius:8px;padding:5px 9px;cursor:pointer}
+.ce-item{border-top:1px solid var(--line);padding:10px 0 4px}
+.ce-card .ce-h + .ce-item{border-top:none;padding-top:0}
+.ce-tools{display:flex;gap:6px;justify-content:flex-end;margin:-2px 0 4px}
+.ce-mini{min-width:40px;min-height:34px;font-size:13px;font-weight:800;font-family:inherit;color:var(--accent-d);background:var(--soft);border:none;border-radius:8px;cursor:pointer;padding:0 10px}
+.ce-mini:disabled{opacity:.35}
+.ce-mini.del{color:var(--rose-ink)}
+.ce-sig{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);margin:2px 0 6px}
+.ce-sig input{width:auto;margin:0}
+.ce-add{display:block;width:100%;margin:6px 0 0;padding:11px;border:none;border-radius:11px;background:var(--soft);color:var(--accent-d);
+  font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer}
+.ce-en > summary{cursor:pointer}
+.ce-en-in{padding:0 0 4px}
+.ce-en-in .card{border:none;border-top:1px solid var(--line);border-radius:0;margin:0}
 .site-sw .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ── 12. 공개 소개 (/p/[slug]) — 손님이 보는 유일한 화면 ──────────────────── */

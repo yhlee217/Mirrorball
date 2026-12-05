@@ -1,12 +1,18 @@
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
+import { redirect } from 'next/navigation';
 import { BackButton } from '@/components/back-button';
 import { requireTenant } from '@/lib/tenant';
 import ProfileEdit from './profile-edit';
 
 export default async function ProfilePage() {
   const { supabase, tenantId } = await requireTenant();
+
+  // 손님 페이지(예: hayewoni.com)가 있는 매장은 그쪽 내용을 고친다(개선 계획 v18 P1) — 소개가 두 벌이던 걸 없앤다.
+  // 0030 전엔 표가 없어 오류 → 예전 소개 편집 그대로.
+  const { data: site } = await supabase.from('site_pages').select('tenant_id').eq('tenant_id', tenantId).maybeSingle();
+  if (site) redirect('/site/content');
 
   const [{ data: tenant }, { data: prof }] = await Promise.all([
     supabase.from('tenants').select('slug').eq('id', tenantId).maybeSingle(),

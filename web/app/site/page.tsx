@@ -18,12 +18,21 @@ import SiteManager from './site-manager';
  * 보이는지는 DB 권한(RLS, 0030)이 정한다. 아무 손님 페이지도 안 보이면 없는 화면처럼(404) — 0030 전에도 그렇다.
  * 운영자는 매장 멤버가 아니라 tenants 를 못 읽으므로, 손님 페이지가 보이는 매장의 이름 · 휴가 기간만 서버 키로 읽는다.
  */
-type PageRow = { tenant_id: string; site_url: string; show_offdays: boolean };
+type PageRow = {
+  tenant_id: string;
+  site_url: string;
+  show_offdays: boolean;
+  content: { en_check?: string[] } | null;
+  content_updated_at: string | null;
+  publish_requested_at: string | null;
+};
 type TenantRow = { id: string; slug: string; salon_name: string; designer_name: string | null; settings: Record<string, unknown> | null };
 
 export default async function SitePage({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.from('site_pages').select('tenant_id,site_url,show_offdays');
+  const { data, error } = await supabase
+    .from('site_pages')
+    .select('tenant_id,site_url,show_offdays,content,content_updated_at,publish_requested_at');
   const pages = error ? [] : ((data as PageRow[] | null) ?? []);
   if (!pages.length) notFound();
 
@@ -65,6 +74,12 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
           notices={(notices as Notice[] | null) ?? []}
           off={cleanOffDates(t?.settings?.off_dates)}
           today={kstNow().date}
+          content={{
+            updatedAt: page.content_updated_at,
+            publishAt: page.publish_requested_at,
+            enCheck: Array.isArray(page.content?.en_check) ? page.content.en_check.length : 0,
+            deployReady: !!process.env.GITHUB_DEPLOY_TOKEN,
+          }}
           sites={pages.length > 1 ? pages.map((p) => ({
             tenant_id: p.tenant_id,
             label: ts.find((x) => x.id === p.tenant_id)?.salon_name ?? p.site_url,

@@ -10,7 +10,7 @@
 |---|---|---|
 | 앱 | `web/` → Cloudflare Pages | 브랜치 `claude/charming-planck-hmgazi` 에 푸시되면 몇 분 뒤 배포 |
 | 손님용 프로필 | GitHub Pages `deploy-github-pages`, 푸시마다 → https://hayewoni.com/ | 하예원 부원장 프로필(영어 `/en/`). 도메인은 가비아(2026-12-05 구입, 1년) — **자동 연장을 켜 둔다**(만료되면 페이지가 사라진다). 연결은 저장소 Settings → Pages → Custom domain(12.5 연결 확인 — www 는 맨 앞으로 넘어가고, https 인증서는 GitHub 이 알아서 갱신한다). 옛 github.io 주소는 새 도메인으로 넘어간다 |
-| 손님 페이지 관리 | 앱 → 설정 → '손님 페이지 관리'(`/site`, `0030` 뒤) | 하예원님 계정 · 운영자 계정만(앱 로그인 + DB 권한). 공지(보이는 기간 안에만) · 휴무(설정의 휴가 기간, 쉬는 첫날 14일 전부터)가 hayewoni.com 소개 아래 카드로 바로 뜬다 — 다시 배포할 필요 없음 |
+| 손님 페이지 관리 | 앱 → 설정 → '손님 페이지 관리'(`/site`, `0030` 뒤) | 하예원님 계정 · 운영자 계정만(앱 로그인 + DB 권한). 공지(보이는 기간 안에만) · 휴무(설정의 휴가 기간, 쉬는 첫날 14일 전부터)가 hayewoni.com 소개 아래 카드로 바로 뜬다 — 다시 배포할 필요 없음. **페이지 내용**(소개 · 시술 · FAQ · 찾아오시는 길 · 예약 링크)도 여기서 고친다 — 저장하면 배포가 돌아 1~3분 뒤 반영(§4 `0030` 2단계 토큰이 있을 때, 없으면 다음 배포 때) |
 | 데이터 | Supabase | 손님 이름 · 번호는 매장 키로 암호화(`pii_enc`) — 화면만 푼다 |
 | 수집 | 매장 맥(국내 IP), 매주 일요일 14시 — **2026-11-23부터 쉼** | **운영자 결정으로 멈춤**(약관 리스크(`LAUNCH.md`) · 맥 운영 부담 — 맥에서 `launchctl unload` 로 일요일 수집 · 밀린 수집을 내림). 앱은 10.21까지 데이터로 열린다. HandSOS 엔 엑셀 내보내기가 없어 파일 올리기 길은 없다(§7 확인된 사실). 다시 켜려면 맥 `bash scripts/mac/install_schedule.sh collect` + 감시의 `COLLECT_PAUSED` 비우기 — **켜기 전에 맥 로그부터**(`~/Library/Logs/Mirrorball/collect.out.log`): 11.24 감시에서 10.21 뒤 수집 기록은 없는데 백업은 최근 8일 안에 돌았다 → 맥은 켜져 있었고 수집만 기록 없이 실패했을 수 있다. 켜 있을 땐 HandSOS → Supabase, 주 1회, 맥이 꺼져 있었으면 다음 로그인 때 밀린 수집(`worker/catchup.py`) |
 | 백업 | 같은 맥, 수집 뒤 | 앱에만 있는 데이터(메모 · 노쇼 표시 · 연락 기록 등)를 암호화해 주 1회 — **수집과 함께 쉼**(11.23). 따로 돌리려면 맥에서 `.venv/bin/python worker/backup.py` |
@@ -106,6 +106,21 @@ Supabase → SQL Editor 에서 `supabase/migrations/` 파일을 번호 순서대
 
 새 SQL 이 생기면 이 표에 한 줄 더한다.
 
+**`0030` 손님 페이지 관리 — 두 단계**(개선 계획 v18)
+
+1. `0030_site_pages.sql` 실행 → 앱 설정 맨 위에 '손님 페이지 관리'가 생긴다(하예원님 계정 · 운영자 계정에만). 공지 · 휴무는
+   이것만으로 바로 hayewoni.com 에 뜬다.
+2. (내용 고치기를 바로 반영하려면) **배포 토큰** — 앱이 저장할 때 GitHub 배포를 한 번 돌리게 하는 열쇠. 이 저장소의 작업(배포 등)을
+   돌리고 멈추는 것만 되고 코드는 못 바꾼다. 없어도 저장은 되고, 다음 배포(저장소가 바뀔 때) 반영된다.
+   - GitHub → 오른쪽 위 프로필 사진 → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new
+     token. 이름 `mirrorball 배포`, 만료 1년(캘린더에 '토큰 다시 만들기'를 적어 둔다), Repository access → Only select repositories →
+     `yhlee217/Mirrorball`, Permissions → Repository permissions → **Actions: Read and write** 만(나머지는 그대로) → Generate token.
+   - 나온 값을 Cloudflare → Workers & Pages → 앱 프로젝트 → Settings → 환경 변수(Variables and Secrets) → 추가, 종류 **Secret**,
+     이름 `GITHUB_DEPLOY_TOKEN`, Production 에 저장. Cloudflare 는 새 배포부터 값을 읽는다 — Deployments → 맨 위 배포 → Retry
+     deployment(또는 다음 푸시). 값은 채팅 · 문서 · 이슈 어디에도 붙여 넣지 않는다.
+   - 확인: 앱 → 손님 페이지 → 내용 고치기 → 저장하면 '1~3분 뒤 hayewoni.com 에 반영돼요'가 뜨고, GitHub → Actions →
+     deploy-github-pages 에 새 실행이 생긴다.
+
 **`0027` · `0028` · `0029` 세 단계** — 0025 · 0026 을 먼저 실행한 뒤, 같은 SQL Editor 에서 이어서 한다. 하나라도 빠지면 매일 감시가 빨갛게
 끝나거나 운영 숫자 화면이 안 열린다(조용히 넘어가지 않게 했다).
 
@@ -171,6 +186,7 @@ cd ~/Dev/Mirrorball && .venv/bin/python worker/kek_check.py
 | 자동 검증(`test`) 메일 — 빨강 | GitHub → Actions → test | 그대로 알려 주시면 고친다(배포된 앱은 그 전 상태로 돈다) |
 | 취약점 점검(`deps-audit`) 메일 — 빨강 | GitHub → Actions → deps-audit 의 '받아들이지 않은' 줄 | 그대로 알려 주시면 의존성을 올린다 |
 | 감시 메일 — DB 용량 경고(400MB 넘음) | 감시 기록 · 운영 숫자 'DB 용량'의 큰 표 | 500MB 를 넘으면 무료 프로젝트는 읽기 전용이 되어 앱 저장 · 수집이 막힌다. 큰 표를 그대로 알려 주시면 정리할 SQL 을 드린다(화면 기록 `ops_events` 의 오래된 줄 등). 손님 · 거래 표가 크면 Pro(8GB)로 올릴지 정한다 |
+| 손님 페이지 배포 빨강(`deploy-github-pages` — '고친 내용을 못 읽었다' · '모양이 틀렸다') | GitHub → Actions → deploy-github-pages 기록 | 지난 페이지는 그대로 떠 있다(고친 내용이 예전 내용으로 되돌아가지 않게 배포를 멈춘 것). DB 가 멈췄으면 Supabase 대시보드에서 다시 켜고, 내용이 깨졌으면 앱 → 내용 고치기에서 다시 저장 → 저장소 Actions 에서 Re-run |
 | 감시 메일 — 손님용 프로필(hayewoni.com) | 감시 기록의 '손님용 프로필' 줄 — 안 열림 · 인증서 · 도메인 만료 중 무엇인지 | 도메인 만료: 가비아에서 연장(자동 연장 결제 카드 확인). 안 열림: 가비아 DNS 관리툴의 A 넷 · www CNAME 과 저장소 Settings → Pages 의 도메인 · DNS check. 인증서: Settings → Pages 에서 도메인을 지웠다 다시 저장(GitHub 이 새로 받는다) |
 | 감시 메일 — '감시 열쇠' 조회 실패(HTTP 401) | GitHub 비밀값 `OPS_WATCH_KEY` | §4 `0027` 2단계 — 열쇠를 다시 만들어 GitHub 값을 바꾼다 |
 | 손님 이름이 '고객'으로만 보임 | 매장 키(`dek_wrapped`) · 맥 `.env.local` 의 KEK | `playbook/KEY_ROTATION.md` |

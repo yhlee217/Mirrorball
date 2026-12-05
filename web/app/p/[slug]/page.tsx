@@ -1,7 +1,7 @@
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 
 type Spec = { name: string; desc: string };
@@ -21,6 +21,11 @@ export default async function PublicProfile({ params }: { params: Promise<{ slug
     .maybeSingle();
   if (!tenant) notFound();
   const t = tenant as { id: string; salon_name: string | null; designer_name: string | null };
+
+  // 손님 페이지(예: hayewoni.com)가 있는 매장은 그리로 보낸다(개선 계획 v18 P1) — 예전 공개 소개가 따로 남아 다른 말을 하지
+  // 않게. 0030 전엔 표가 없어 오류 → 예전 공개 소개 그대로.
+  const { data: site } = await admin.from('site_pages').select('site_url').eq('tenant_id', t.id).maybeSingle();
+  if (site) redirect((site as { site_url: string }).site_url);
 
   const { data: profile } = await admin
     .from('profiles')

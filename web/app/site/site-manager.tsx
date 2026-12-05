@@ -1,7 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { kstStamp } from '@/lib/kst';
+import { shortDate } from '@/lib/week';
 import { addDays } from '@/lib/week';
 import {
   BODY_MAX, OFF_LEAD_DAYS, STATUS_WORD, TITLE_MAX, cleanNotice, noticeStatus, offStatus, rangeLabel, timeline, whenLabel,
@@ -23,6 +26,8 @@ type Props = {
   off: OffRange[];
   today: string;
   sites: { tenant_id: string; label: string }[];
+  /** 페이지 내용(P1) — 마지막 저장 · 배포 요청 시각, 영어도 확인할 칸 수, 배포 토큰이 있나 */
+  content: { updatedAt: string | null; publishAt: string | null; enCheck: number; deployReady: boolean };
 };
 
 type Mode = null | { kind: 'notice'; editing: Notice | null } | { kind: 'off' };
@@ -33,6 +38,7 @@ const Svg = ({ d, size = 22 }: { d: React.ReactNode; size?: number }) => (
 );
 const CAL = <><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>;
 const MEGA = <><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M16 9a4 4 0 0 1 0 6" /></>;
+const PEN = <><path d="M14.5 5.5l4 4L9 19H5v-4z" /><path d="M12.5 7.5l4 4" /></>;
 const EXT = <><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></>;
 
 async function post(body: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
@@ -170,6 +176,15 @@ export default function SiteManager(p: Props) {
   };
 
   const editing = mode && mode.kind === 'notice' ? mode.editing : null;
+  const contentHref = '/site/content' + (p.sites.length > 1 ? `?t=${p.tenantId}` : '');
+  const stamp = (iso: string | null) => {
+    const k = kstStamp(iso);
+    return k ? `${shortDate(k.date)} ${k.time}` : '';
+  };
+  const contentSub = p.content.updatedAt
+    ? `마지막 저장 ${stamp(p.content.updatedAt)}` + (p.content.publishAt && p.content.publishAt >= p.content.updatedAt
+      ? ` · ${domain} 반영 요청함` : p.content.deployReady ? '' : ' · 다음 배포 때 반영')
+    : `아직 고친 적 없어요 — 지금 ${domain} 내용 그대로`;
 
   return (
     <>
@@ -207,6 +222,9 @@ export default function SiteManager(p: Props) {
         <button type="button" className={'site-act' + (mode?.kind === 'off' ? ' on' : '')} onClick={() => setMode({ kind: 'off' })}>
           <span className="ai"><Svg d={CAL} /></span>휴무 넣기
         </button>
+        <Link className="site-act" href={contentHref}>
+          <span className="ai"><Svg d={PEN} /></span>내용 고치기
+        </Link>
       </div>
 
       {mode?.kind === 'notice' ? (
@@ -279,6 +297,17 @@ export default function SiteManager(p: Props) {
           </div>
           <div className="crit-hint">쉬는 첫날 {OFF_LEAD_DAYS}일 전부터 끝날까지 {domain} 에 보여요 · 휴가 기간은 설정의 휴무와 같아요</div>
         </div>
+      </div>
+
+      <div className="card">
+        <Link className="li li-link" href={contentHref}>
+          <span className="bd">
+            <span className="nm">페이지 내용{p.content.enCheck ? <span className="site-en">영어도 확인 {p.content.enCheck}</span> : null}</span>
+            <span className="sub">소개 문구 · 시술 · 소개 글 · 자주 묻는 질문 · 찾아오시는 길 · 예약 링크</span>
+            <span className="sub">{contentSub}</span>
+          </span>
+          <span className="rt" aria-hidden="true">›</span>
+        </Link>
       </div>
 
       {msg ? <div className="toast" role="status">{msg}</div> : null}

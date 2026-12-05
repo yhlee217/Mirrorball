@@ -5,9 +5,12 @@ import { createClient } from '@supabase/supabase-js';
 import { supabaseServer } from '@/lib/supabase/server';
 import { cleanOffDates } from '@/lib/settings';
 import { cleanNotice, isDay } from '@/lib/site';
+import { cleanContent } from '@/lib/site-content';
+import { dispatchDeploy } from '@/lib/site-deploy';
 
 /**
- * 손님 페이지 관리(개선 계획 v18) — 공지 쓰기 · 고치기 · 지우기, 휴무 넣기 · 빼기, 휴무 알리기 스위치.
+ * 손님 페이지 관리(개선 계획 v18) — 공지 쓰기 · 고치기 · 지우기, 휴무 넣기 · 빼기, 휴무 알리기 스위치, 내용 고치기(P1 —
+ * 저장하면 배포를 바로 한 번 돌린다, lib/site-deploy).
  *
  * 문: 로그인 + 그 매장의 손님 페이지(site_pages)가 보이는 계정만 — 매장 멤버(하예원님)이거나 운영자 계정(0027). 보이는지는
  * DB 권한(RLS, 0030)이 정한다. 공지 · 스위치는 로그인한 계정 그대로 쓰므로 DB 가 다시 막는다. 휴가 기간은 tenants.settings
@@ -24,6 +27,7 @@ type Body = {
   from?: string;
   to?: string;
   show?: boolean;
+  content?: unknown;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -95,6 +99,18 @@ export async function POST(request: Request) {
       const { error } = await admin.from('tenants').update({ settings: { ...stored, off_dates: next } }).eq('id', tid);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       return NextResponse.json({ ok: true, off_dates: next });
+    }
+    case 'content.save': {
+      const c = cleanContent(b.content);
+      if (!c.ok) return NextResponse.json({ error: c.error }, { status: 400 });
+      const { error } = await auth.from('site_pages').update({ content: c.value }).eq('tenant_id', tid);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      // 배포를 바로 한 번 — 토큰이 없거나 실패하면 저장만(다음 배포 때 반영). 돌렸으면 그 시각을 남긴다(화면 표시).
+      const published = await dispatchDeploy();
+      if (published) {
+        await auth.from('site_pages').update({ publish_requested_at: new Date().toISOString() }).eq('tenant_id', tid);
+      }
+      return NextResponse.json({ ok: true, published });
     }
     default:
       return NextResponse.json({ error: 'action' }, { status: 400 });
