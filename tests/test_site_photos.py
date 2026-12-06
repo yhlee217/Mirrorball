@@ -87,6 +87,9 @@ def test_editor_uploads_from_the_page_itself_with_a_consent_note():
     assert "await shrinkPhoto(file)" in edit and "fetch('/api/site/photo'" in edit
     assert "손님 얼굴이 나온 사진은 그 손님이 동의한 것만" in edit
     assert "photos: out.value.photos ?? []" in edit                                       # 비어도 보낸다(예전 화면과 가른다)
+    css = (WEB / "app" / "globals.css").read_text(encoding="utf-8")
+    assert ".pe-pho{display:grid;grid-template-columns:repeat(3,1fr)" in css                 # 손님 화면과 같은 3칸
+    assert 'className="pe-ph-edit"' in edit and "<Tools i={sel} n={photos.length} what=\"사진\" flat" in edit
 
 
 def _build(tmp_path, monkeypatch, content, photo_bytes=JPEG, fail: str | None = None):
@@ -122,7 +125,16 @@ def test_photos_are_carried_into_the_site_and_replace_the_placeholder(tmp_path, 
     en = (dist / "en" / "index.html").read_text(encoding="utf-8")
     src1 = f"https://hayewoni.com/img/{P1.split('/')[1]}"
     assert f'<img class="ava" src="{src1}"' in ko and f'<meta property="og:image" content="{src1}">' in ko
-    assert '<div class="pho-gal">' in ko and "<figcaption>레이어드컷</figcaption>" in ko and "<figcaption>뿌리펌</figcaption>" in ko
+    assert '<div class="pho-gal" data-close="닫기"' in ko and "<figcaption>레이어드컷</figcaption>" in ko and "<figcaption>뿌리펌</figcaption>" in ko
+    # 누르면 크게(12.6 운영자 요청 '여러 칸은 좋은데 선택해서 확대해서 볼 수 있게') — 사진마다 버튼, 영어판은 영어 이름표
+    assert ko.count('class="pho-open"') == 2 and 'aria-label="사진 크게 보기: 레이어드컷"' in ko
+    assert 'data-close="Close"' in en and 'aria-label="View photo: Layered cut"' in en
+    js = ko[ko.index("/* 작업 사진 크게 보기"):]
+    js = js[:js.index("</script>")]
+    for part in ("e.key === 'Escape'", "touchstart", "Math.abs(dx) > 40", "aria-modal", "textContent = items[cur].cap"):
+        assert part in js, part
+    assert "innerHTML" not in js
+    assert ".pho-gal{display:grid;grid-template-columns:repeat(3,1fr)" in ko and "aspect-ratio:3/4;object-fit:cover" in ko
     assert "※ 발행 시" not in ko                                                           # 준비 문구가 사진으로 바뀐다
     assert "<figcaption>Layered cut</figcaption>" in en and "<figcaption>뿌리펌</figcaption>" in en   # 영어 없으면 한국어 그대로
     assert "_site_photo" not in ko

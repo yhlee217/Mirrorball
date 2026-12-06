@@ -39,6 +39,7 @@ UI = {
         "gallery_note": "※ 발행 시 인스타 대표 작업 사진으로 교체 (시술명 캡션 포함)",
         "ba_aria": "시술 전후 비교",
         "switch_label": "EN",
+        "photo_open": "사진 크게 보기", "lb_close": "닫기", "lb_prev": "이전 사진", "lb_next": "다음 사진",
     },
     "en": {
         "book": "Book Now",
@@ -62,6 +63,7 @@ UI = {
         "gallery_note": "※ Replace with signature work photos at publish (with captions)",
         "ba_aria": "Before / after comparison",
         "switch_label": "한국어",
+        "photo_open": "View photo", "lb_close": "Close", "lb_prev": "Previous photo", "lb_next": "Next photo",
     },
 }
 

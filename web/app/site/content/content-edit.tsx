@@ -73,11 +73,13 @@ function Edit({ value, onChange, className = '', max, label, placeholder, onFocu
   );
 }
 
-function Tools({ i, n, onMove, onDel, what }: { i: number; n: number; onMove: (d: -1 | 1) => void; onDel: () => void; what: string }) {
+function Tools({ i, n, onMove, onDel, what, flat = false }: {
+  i: number; n: number; onMove: (d: -1 | 1) => void; onDel: () => void; what: string; flat?: boolean;
+}) {
   return (
     <div className="pe-tools">
-      <button type="button" className="ce-mini" onClick={() => onMove(-1)} disabled={i === 0} aria-label={`${what} 위로`}>↑</button>
-      <button type="button" className="ce-mini" onClick={() => onMove(1)} disabled={i === n - 1} aria-label={`${what} 아래로`}>↓</button>
+      <button type="button" className="ce-mini" onClick={() => onMove(-1)} disabled={i === 0} aria-label={`${what} ${flat ? '앞으로' : '위로'}`}>{flat ? '←' : '↑'}</button>
+      <button type="button" className="ce-mini" onClick={() => onMove(1)} disabled={i === n - 1} aria-label={`${what} ${flat ? '뒤로' : '아래로'}`}>{flat ? '→' : '↓'}</button>
       <button type="button" className="ce-mini del" onClick={onDel}>{what} 지우기</button>
     </div>
   );
@@ -169,6 +171,7 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
     }
   }
   const photos = c.photos ?? [];
+  const sel = /^p\d+$/.test(focus) && Number(focus.slice(1)) < photos.length ? Number(focus.slice(1)) : null;
   const setPhoto = (i: number, p: Partial<Photo>) =>
     setC((s) => ({ ...s, photos: (s.photos ?? []).map((x, j) => (j === i ? { ...x, ...p } : x)) }));
 
@@ -310,21 +313,34 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
           <div className="pe-eye">Portfolio</div>
           <h2>{t.h2_portfolio}</h2>
           {photos.length ? (
-            <div className="pe-pho">
-              {photos.map((ph, i) => (
-                <figure key={ph.img} className={focus === `p${i}` ? 'on' : ''}>
-                  <img src={photoUrl(SB, ph.img)} alt="" onClick={() => setFocus(`p${i}`)} />
-                  <Edit className="pe-cap" value={en ? ph.caption_en ?? '' : ph.caption} max={en ? LIMIT.captionEn : LIMIT.caption}
-                    label={`작업 사진 ${i + 1} 설명`} placeholder={en ? ph.caption || 'caption' : '시술 이름(예: 레이어드컷)'}
-                    onFocus={() => setFocus(`p${i}`)} onChange={(x) => setPhoto(i, en ? { caption_en: x } : { caption: x })} />
-                  {focus === `p${i}` && !en ? (
-                    <Tools i={i} n={photos.length} what="사진"
-                      onMove={(d) => { setC((s) => ({ ...s, photos: move(s.photos ?? [], i, d) })); setFocus(`p${i + d}`); }}
-                      onDel={() => { setC((s) => ({ ...s, photos: (s.photos ?? []).filter((_, j) => j !== i) })); setFocus(''); }} />
+            <>
+              {/* 손님 화면과 같은 3칸 격자(손님은 누르면 크게 본다) — 여기선 누르면 아래에서 설명 · 순서를 고친다 */}
+              <div className="pe-pho">
+                {photos.map((ph, i) => (
+                  <button type="button" key={ph.img} className={'pe-ph' + (sel === i ? ' on' : '')} aria-pressed={sel === i}
+                    aria-label={`작업 사진 ${i + 1} 고르기`} onClick={() => setFocus(sel === i ? '' : `p${i}`)}>
+                    <img src={photoUrl(SB, ph.img)} alt="" />
+                    <span className="pe-ph-cap">{(en ? ph.caption_en || ph.caption : ph.caption) || '설명 없음'}</span>
+                  </button>
+                ))}
+              </div>
+              {sel !== null ? (
+                <div className="pe-ph-edit">
+                  <img src={photoUrl(SB, photos[sel].img)} alt="" />
+                  <Edit className="pe-cap" value={en ? photos[sel].caption_en ?? '' : photos[sel].caption}
+                    max={en ? LIMIT.captionEn : LIMIT.caption} label={`작업 사진 ${sel + 1} 설명`}
+                    placeholder={en ? photos[sel].caption || 'caption' : '시술 이름(예: 레이어드컷)'}
+                    onChange={(x) => setPhoto(sel, en ? { caption_en: x } : { caption: x })} />
+                  {!en ? (
+                    <Tools i={sel} n={photos.length} what="사진" flat
+                      onMove={(d) => { setC((s) => ({ ...s, photos: move(s.photos ?? [], sel, d) })); setFocus(`p${sel + d}`); }}
+                      onDel={() => { setC((s) => ({ ...s, photos: (s.photos ?? []).filter((_, j) => j !== sel) })); setFocus(''); }} />
                   ) : null}
-                </figure>
-              ))}
-            </div>
+                </div>
+              ) : (
+                <div className="pe-ro">사진을 누르면 아래에서 설명을 적거나 순서를 바꿔요 · 손님 화면에선 누르면 크게 보여요</div>
+              )}
+            </>
           ) : (
             <div className="pe-gal pe-dim">{labels.map((l, i) => <div key={i}>{l}</div>)}</div>
           )}
