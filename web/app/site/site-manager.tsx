@@ -7,7 +7,7 @@ import { kstStamp } from '@/lib/kst';
 import { shortDate } from '@/lib/week';
 import { addDays } from '@/lib/week';
 import {
-  BODY_MAX, OFF_LEAD_DAYS, STATUS_WORD, TITLE_MAX, cleanNotice, noticeStatus, offStatus, rangeLabel, timeline, whenLabel,
+  BODY_MAX, OFF_LEAD_DAYS, STATUS_WORD, TITLE_MAX, cleanNotice, dmPlain, noticeStatus, offStatus, rangeLabel, timeline, whenLabel,
   type Notice, type OffRange, type TimelineItem,
 } from '@/lib/site';
 
@@ -28,7 +28,10 @@ type Props = {
   sites: { tenant_id: string; label: string }[];
   /** 페이지 내용(P1) — 마지막 저장 · 배포 요청 시각, 영어도 확인할 칸 수, 배포 토큰이 있나 */
   content: { updatedAt: string | null; publishAt: string | null; enCheck: number; deployReady: boolean };
+  /** 인스타 DM AI 답변용 정보 — 손님 페이지의 llms.txt(못 읽으면 null) */
+  dmText: string | null;
 };
+
 
 type Mode = null | { kind: 'notice'; editing: Notice | null } | { kind: 'off' };
 
@@ -138,6 +141,14 @@ export default function SiteManager(p: Props) {
     setBusy(false);
     if (!r.ok) return say(r.error || '빼지 못했어요');
     done('휴가를 뺐어요');
+  };
+  const copy = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      say(done);
+    } catch {
+      say('복사하지 못했어요 — 아래 내용을 길게 눌러 복사해 주세요');
+    }
   };
   const toggleOff = async () => {
     const next = !showOff;
@@ -296,6 +307,32 @@ export default function SiteManager(p: Props) {
             </button>
           </div>
           <div className="crit-hint">쉬는 첫날 {OFF_LEAD_DAYS}일 전부터 끝날까지 {domain} 에 보여요 · 휴가 기간은 설정의 휴무와 같아요</div>
+        </div>
+      </div>
+
+      {/* 인스타 DM AI 답변(Meta 비즈니스 에이전트, 12.12 '뮤즈와 연동' 2번) — 쓸 수 있는 계정이면 이 정보를 붙여 넣는다 */}
+      <div className="card site-dm">
+        <div className="ch">인스타 DM AI 답변용 정보</div>
+        <div className="site-dm-in">
+          <p className="note" style={{ marginTop: 0 }}>
+            인스타그램의 AI 답변(Meta 비즈니스 에이전트)을 켜면 위치 · 예약 · 휴무 같은 DM에 대신 답해요. 아래 정보를 복사해
+            인스타 앱 <b>메시지 → 도구</b>의 AI 답변 설정에 붙여 넣으세요. 메뉴가 없으면 아직 이 계정에 열리지 않은 거예요.
+          </p>
+          {p.dmText ? (
+            <>
+              <div className="row2">
+                <button type="button" className="btn" onClick={() => copy(dmPlain(p.dmText!), '정보를 복사했어요 — 인스타 AI 답변 설정에 붙여 넣으세요')}>정보 복사</button>
+                <button type="button" className="btn ghost" onClick={() => copy(p.siteUrl, '웹사이트 주소를 복사했어요')}>웹사이트 주소 복사</button>
+              </div>
+              <details className="site-dm-pv">
+                <summary>복사될 내용 보기</summary>
+                <pre>{dmPlain(p.dmText)}</pre>
+              </details>
+              <div className="crit-hint">공지 · 휴무가 바뀌면 다시 복사해 붙여 주세요 — 인스타는 저절로 바뀌지 않아요. 웹사이트 주소를 넣을 수 있으면 그쪽이 늘 최신이에요.</div>
+            </>
+          ) : (
+            <div className="crit-hint">손님 페이지 요약(llms.txt)을 아직 못 읽었어요 — 다음 배포 뒤 다시 열어 주세요.</div>
+          )}
         </div>
       </div>
 

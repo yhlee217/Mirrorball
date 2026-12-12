@@ -107,3 +107,13 @@ export function whenLabel(i: TimelineItem): string {
   if (i.kind === 'notice' && i.status === 'on') return `지금 ~ ${to}`;
   return i.from === i.to ? shortDate(i.from) : `${shortDate(i.from)} ~ ${to}`;
 }
+
+/** 인스타 DM AI 답변용 정보(12.12) — 손님 페이지의 llms.txt(마크다운)를 인스타에 붙여 넣기 좋은 글로 — 제목 표시(#) · 인용 표시(>)만 걷는다. */
+export function dmPlain(md: string): string {
+  return md
+    .split('\n')
+    .map((l) => l.replace(/^#{1,6}\s+/, '').replace(/^>\s?/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}

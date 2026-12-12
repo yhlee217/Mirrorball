@@ -94,3 +94,19 @@ def test_nothing_showing_today_means_a_hidden_slot(tmp_path, monkeypatch):
     dist = _build(tmp_path, monkeypatch, now={"today": "2026-12-12", "notices": [], "off": []})
     ko = (dist / "index.html").read_text(encoding="utf-8")
     assert '<div id="mb-notice" hidden>' in ko and "- 없음" in (dist / "llms.txt").read_text(encoding="utf-8")
+
+
+# ── 인스타 DM AI 답변용 정보(12.12 '뮤즈와 연동' 2번) ─────────────────────────
+def test_dm_info_card_copies_the_page_summary():
+    from tsnode import run_ts
+
+    web = ROOT / "web"
+    mgr = (web / "app" / "site" / "site-manager.tsx").read_text(encoding="utf-8")
+    assert "인스타 DM AI 답변용 정보" in mgr and "copy(dmPlain(p.dmText!)" in mgr and "copy(p.siteUrl" in mgr
+    page = (web / "app" / "site" / "page.tsx").read_text(encoding="utf-8")
+    assert "page.site_url + 'llms.txt'" in page and "cache:" not in page                       # Cloudflare 가 모르는 옵션 금지
+    got = run_ts(["lib/site.ts"], "const { dmPlain } = require('./site.js'); out(dmPlain(D.md));",
+                 {"md": "# 하예원 — 부원장\n\n> 정교한 커트\n\n\n\n## 지금 알림\n- 휴무: 12.24(목)\n"})
+    if got is None:
+        pytest.skip("node · web/node_modules 가 없다")
+    assert got == "하예원 — 부원장\n\n정교한 커트\n\n지금 알림\n- 휴무: 12.24(목)"

@@ -676,6 +676,11 @@ a.site-act{text-decoration:none}
 .ce-mini{min-width:40px;min-height:34px;font-size:13px;font-weight:800;font-family:inherit;color:var(--accent-d);background:var(--soft);border:none;border-radius:8px;cursor:pointer;padding:0 10px}
 .ce-mini:disabled{opacity:.35}
 .ce-mini.del{color:var(--rose-ink)}
+.site-dm-in{padding:0 15px 14px}
+.site-dm-pv{margin-top:10px}
+.site-dm-pv summary{font-size:12.5px;font-weight:700;color:var(--accent);cursor:pointer;padding:6px 0}
+.site-dm-pv pre{white-space:pre-wrap;word-break:keep-all;font-family:inherit;font-size:12px;line-height:1.55;color:var(--ink);
+  background:var(--soft);border-radius:10px;padding:10px 12px;margin:4px 0 0;max-height:260px;overflow:auto}
 .site-sw .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ── 12. 공개 소개 (/p/[slug]) — 손님이 보는 유일한 화면 ──────────────────── */

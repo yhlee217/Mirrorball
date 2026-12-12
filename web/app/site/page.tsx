@@ -58,6 +58,20 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
   const ts = (tenants as TenantRow[] | null) ?? [];
   const t = ts.find((x) => x.id === page.tenant_id);
 
+  // 인스타 DM AI 답변용 정보 — 손님 페이지에 나간 요약(llms.txt, 배포가 만든다)을 그대로. fetch 에 cache 옵션을 넣지 않는다
+  // (Cloudflare 실행 환경이 모른다 — 12.5). 못 읽으면 카드가 안내만 한다.
+  let dmText: string | null = null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(page.site_url + 'llms.txt', { signal: ctl.signal });
+    if (r.ok) dmText = (await r.text()).slice(0, 12000);
+  } catch {
+    dmText = null;
+  } finally {
+    clearTimeout(timer);
+  }
+
   return (
     <main className="wrap">
       <div className="bar">
@@ -80,6 +94,7 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
             enCheck: Array.isArray(page.content?.en_check) ? page.content.en_check.length : 0,
             deployReady: !!process.env.GITHUB_DEPLOY_TOKEN,
           }}
+          dmText={dmText}
           sites={pages.length > 1 ? pages.map((p) => ({
             tenant_id: p.tenant_id,
             label: ts.find((x) => x.id === p.tenant_id)?.salon_name ?? p.site_url,
