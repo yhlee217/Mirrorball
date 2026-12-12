@@ -57,7 +57,7 @@ out({ ok: ok.ok, photo: ok.value.photo, photos: ok.value.photos, bad,
       paths: s.photoPaths(ok.value), url: s.photoUrl('https://abc.supabase.co/', D.p1),
       none: s.cleanContent({ ...base, photo: '' }).value.photo === undefined });
 """, {"base": {k: v for k, v in build.content_snapshot(build.load_yaml(str(ROOT / "designers" / "hayewoni.yaml"))).items()
-                if k != "view"}, "p1": P1, "p2": P2})
+                if k not in ("view", "updated_at")}, "p1": P1, "p2": P2})
     if got is None:
         pytest.skip("node · web/node_modules 가 없다")
     assert got["ok"] and got["photo"] == P1 and got["none"]

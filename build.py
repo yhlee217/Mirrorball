@@ -117,7 +117,10 @@ def fetch_site_content(api: dict) -> dict | None:
     except Exception as exc:  # noqa: BLE001
         raise ContentError(f"고친 내용을 못 읽었다({type(exc).__name__}) — 배포를 멈춘다") from exc
     content = body.get("content") if isinstance(body, dict) else None
-    return content if isinstance(content, dict) else None
+    if not isinstance(content, dict):
+        return None
+    # 고친 시각 — content.json 에 함께 실어, 자동 반영(site-content-check)이 '이미 나갔나'를 견준다
+    return {**content, "_updated_at": body.get("updated_at")}
 
 
 def _lang_ok(c: dict, keys: tuple[str, ...]) -> bool:
@@ -182,6 +185,8 @@ def merge_content(data: dict, content: dict | None) -> dict:
         out["_site_photo"] = content["photo"]
     if content.get("photos"):
         out["_site_photos"] = content["photos"]
+    if content.get("_updated_at"):
+        out["_content_updated_at"] = content["_updated_at"]
     return out
 
 
@@ -243,6 +248,8 @@ def content_snapshot(data: dict) -> dict:
         }
 
     snap = {**lang(data), "booking_url": data.get("booking_url", ""), "instagram": data.get("instagram", "")}
+    # 이 페이지에 실린 '앱에서 고친 내용'의 시각(없으면 저장소 YAML 그대로) — 자동 반영이 DB 와 견준다
+    snap["updated_at"] = data.get("_content_updated_at")
     if isinstance(data.get("en"), dict):
         snap["en"] = lang(data["en"])
     # 고칠 수 없는 칸 — 앱의 '내용 고치기'가 손님 화면과 같은 모양으로 그릴 때만 쓴다(사진은 앱 보안 정책상 그리지 않는다)

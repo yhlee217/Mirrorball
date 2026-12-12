@@ -22,11 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: 예약 워크플로 다시 켜기(매일 감시 · 취약점 점검 · 이것)
+      - name: 예약 워크플로 다시 켜기(매일 감시 · 취약점 점검 · 손님 페이지 자동 반영 · 이것)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for wf in sync-health.yml deps-audit.yml keepalive.yml; do
+          for wf in sync-health.yml deps-audit.yml site-content-check.yml keepalive.yml; do
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
             echo "켬: $wf"
           done

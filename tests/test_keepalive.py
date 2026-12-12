@@ -22,7 +22,7 @@ def test_runs_twice_a_month_off_the_hour_and_by_hand():
 
 def test_every_scheduled_workflow_is_kept_alive_including_itself():
     scheduled = sorted(p.name for p in WF.glob("*.yml") if "schedule:" in p.read_text(encoding="utf-8"))
-    assert scheduled == ["deps-audit.yml", "keepalive.yml", "sync-health.yml"]
+    assert scheduled == ["deps-audit.yml", "keepalive.yml", "site-content-check.yml", "sync-health.yml"]
     loop = re.search(r"for wf in ([^;]+); do", KEEP).group(1).split()
     assert sorted(loop) == scheduled                                                    # 새 예약 워크플로도 여기에
     assert 'gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"' in KEEP   # 켜져 있어도 204

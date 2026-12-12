@@ -10,12 +10,13 @@
 |---|---|---|
 | 앱 | `web/` → Cloudflare Pages | 브랜치 `claude/charming-planck-hmgazi` 에 푸시되면 몇 분 뒤 배포 |
 | 손님용 프로필 | GitHub Pages `deploy-github-pages`, 푸시마다 → https://hayewoni.com/ | 하예원 부원장 프로필(영어 `/en/`). 도메인은 가비아(2026-12-05 구입, 1년) — **자동 연장을 켜 둔다**(만료되면 페이지가 사라진다). 연결은 저장소 Settings → Pages → Custom domain(12.5 연결 확인 — www 는 맨 앞으로 넘어가고, https 인증서는 GitHub 이 알아서 갱신한다). 옛 github.io 주소는 새 도메인으로 넘어간다 |
-| 손님 페이지 관리 | 앱 → 설정 → '손님 페이지 관리'(`/site`, `0030` 뒤) | 하예원님 계정 · 운영자 계정만(앱 로그인 + DB 권한). 공지(보이는 기간 안에만) · 휴무(설정의 휴가 기간, 쉬는 첫날 14일 전부터)가 hayewoni.com 소개 아래 카드로 바로 뜬다 — 다시 배포할 필요 없음. **페이지 내용**(소개 · 시술 · FAQ · 찾아오시는 길 · 예약 링크 · 프로필 사진 · 작업 사진 9장 — `0031` 뒤)도 손님 화면과 같은 모양에서 고친다 — 저장하면 배포가 돌아 1~3분 뒤 반영(§4 `0030` 2단계 토큰이 있을 때, 없으면 다음 배포 때) |
+| 손님 페이지 관리 | 앱 → 설정 → '손님 페이지 관리'(`/site`, `0030` 뒤) | 하예원님 계정 · 운영자 계정만(앱 로그인 + DB 권한). 공지(보이는 기간 안에만) · 휴무(설정의 휴가 기간, 쉬는 첫날 14일 전부터)가 hayewoni.com 소개 아래 카드로 바로 뜬다 — 다시 배포할 필요 없음. **페이지 내용**(소개 · 시술 · FAQ · 찾아오시는 길 · 예약 링크 · 프로필 사진 · 작업 사진 9장 — `0031` 뒤)도 손님 화면과 같은 모양에서 고친다 — 저장하면 GitHub `site-content-check`(10분마다)가 알아서 배포해 보통 10~30분 안에 반영(배포 토큰을 넣으면 1~3분, §4 `0030` 2단계) |
 | 데이터 | Supabase | 손님 이름 · 번호는 매장 키로 암호화(`pii_enc`) — 화면만 푼다 |
 | 수집 | 매장 맥(국내 IP), 매주 일요일 14시 — **2026-11-23부터 쉼** | **운영자 결정으로 멈춤**(약관 리스크(`LAUNCH.md`) · 맥 운영 부담 — 맥에서 `launchctl unload` 로 일요일 수집 · 밀린 수집을 내림). 앱은 10.21까지 데이터로 열린다. HandSOS 엔 엑셀 내보내기가 없어 파일 올리기 길은 없다(§7 확인된 사실). 다시 켜려면 맥 `bash scripts/mac/install_schedule.sh collect` + 감시의 `COLLECT_PAUSED` 비우기 — **켜기 전에 맥 로그부터**(`~/Library/Logs/Mirrorball/collect.out.log`): 11.24 감시에서 10.21 뒤 수집 기록은 없는데 백업은 최근 8일 안에 돌았다 → 맥은 켜져 있었고 수집만 기록 없이 실패했을 수 있다. 켜 있을 땐 HandSOS → Supabase, 주 1회, 맥이 꺼져 있었으면 다음 로그인 때 밀린 수집(`worker/catchup.py`) |
 | 백업 | 같은 맥, 수집 뒤 | 앱에만 있는 데이터(메모 · 노쇼 표시 · 연락 기록 등)를 암호화해 주 1회 — **수집과 함께 쉼**(11.23). 따로 돌리려면 맥에서 `.venv/bin/python worker/backup.py` |
 | 매일 감시 | GitHub Actions `sync-health`, 매일 10시쯤(GitHub 사정으로 늦을 수 있다) | 수집 지연(일요일 수집이 빠지면 월요일부터 · 8일) · 백업 · 화면 오류 · DB 용량(400MB 넘음) · 손님용 프로필(hayewoni.com 이 안 열림 · 인증서나 도메인 만료 14일 안 — 30일 안이면 알림만)은 실패(메일), 화면 속도 · 매장별 사용은 출력만. **수집 쉼(`COLLECT_PAUSED`) 동안엔 수집 · 백업 지연은 알림만**(11.23~) |
 | DB 깨어 있게 | GitHub Actions `keepalive`, 매달 1일 · 15일 | 예약 워크플로(매일 감시 · 취약점 점검 · 이것)를 다시 켠다(v17 P1) — GitHub 은 공개 저장소에 60일 활동이 없으면 예약을 끄고, 감시가 꺼지면 Supabase 무료가 7일 뒤 멈춘다. 12.1 첫 실행 성공(세 워크플로 모두 켜짐). 켜기가 60일을 다시 세는지는 2027-01-10 확인. 꺼져 있으면 GitHub → Actions → 해당 워크플로 → Enable workflow |
+| 손님 페이지 자동 반영 | GitHub Actions `site-content-check`, 10분마다 | 앱에서 고친 글 · 사진이 hayewoni.com 에 아직 안 나갔으면(DB 의 고친 시각 ↔ content.json) 배포를 돌린다. 배포 중 · 방금 배포 · 6시간 안 실패면 건너뛴다. keepalive 가 함께 켠다 |
 | 자동 검증 | GitHub Actions `test`, 푸시마다 | 타입 검사 + 테스트. 빨갛게 끝나면 메일 |
 | 취약점 점검 | GitHub Actions `deps-audit`, 매주 월요일 10시 30분 | 운영 의존성에 받아들이지 않은 높음 · 심각이 있으면 메일(`scripts/deps_audit.py`) |
 | 열쇠 한 부 | 운영자 비밀번호 관리자 | `MIRRORBALL_KEK` — 맥 밖에서 다시 읽을 수 있는 유일한 사본(Cloudflare · GitHub 는 넣기만 된다). 맥이 없어져도 이것으로 되살린다(§6) |
@@ -111,7 +112,7 @@ Supabase → SQL Editor 에서 `supabase/migrations/` 파일을 번호 순서대
 
 1. `0030_site_pages.sql` 실행 → 앱 설정 맨 위에 '손님 페이지 관리'가 생긴다(하예원님 계정 · 운영자 계정에만). 공지 · 휴무는
    이것만으로 바로 hayewoni.com 에 뜬다.
-2. (내용 고치기를 바로 반영하려면) **배포 토큰** — 앱이 저장할 때 GitHub 배포를 한 번 돌리게 하는 열쇠. 이 저장소의 작업(배포 등)을
+2. (선택 — 토큰이 없어도 `site-content-check` 가 10~30분 안에 알아서 반영한다. 1~3분으로 당기려면) **배포 토큰** — 앱이 저장할 때 GitHub 배포를 한 번 돌리게 하는 열쇠. 이 저장소의 작업(배포 등)을
    돌리고 멈추는 것만 되고 코드는 못 바꾼다. 없어도 저장은 되고, 다음 배포(저장소가 바뀔 때) 반영된다.
    - GitHub → 오른쪽 위 프로필 사진 → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new
      token. 이름 `mirrorball 배포`, 만료 1년(캘린더에 '토큰 다시 만들기'를 적어 둔다), Repository access → Only select repositories →

@@ -183,7 +183,7 @@ export default function SiteManager(p: Props) {
   };
   const contentSub = p.content.updatedAt
     ? `마지막 저장 ${stamp(p.content.updatedAt)}` + (p.content.publishAt && p.content.publishAt >= p.content.updatedAt
-      ? ` · ${domain} 반영 요청함` : p.content.deployReady ? '' : ' · 다음 배포 때 반영')
+      ? ` · ${domain} 반영 요청함` : p.content.deployReady ? '' : ' · 10~30분 안에 자동 반영')
     : `아직 고친 적 없어요 — 지금 ${domain} 내용 그대로`;
 
   return (

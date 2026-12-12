@@ -56,7 +56,7 @@ const after = { ...before, faq: [...before.faq, { q: '새 질문', a: '답' }] }
 out({ ok: ok.ok, same: JSON.stringify(ok.value) === JSON.stringify(D.snap), bad,
       ig: trimmed.value.instagram, faqN: trimmed.value.faq.length, check: trimmed.value.en_check,
       mark: s.markEnCheck(before, after, ['tagline']) });
-""", {"snap": {k: v for k, v in SNAP.items() if k != "view"}})
+""", {"snap": {k: v for k, v in SNAP.items() if k not in ("view", "updated_at")}})
     if got is None:
         pytest.skip("node · web/node_modules 가 없다")
     assert got["ok"] and got["same"]                                          # 지금 페이지 내용은 그대로 통과
@@ -155,7 +155,8 @@ def _serve(code: int, body: object):
 
 
 def test_fetch_reads_content_and_treats_404_as_not_yet():
-    for code, body, want in ((200, {"content": {"tagline": "x"}, "updated_at": None}, {"tagline": "x"}),
+    for code, body, want in ((200, {"content": {"tagline": "x"}, "updated_at": "2026-12-05T14:31:05+00:00"},
+                              {"tagline": "x", "_updated_at": "2026-12-05T14:31:05+00:00"}),
                              (200, None, None), (200, {"content": None}, None),
                              (404, {"code": "PGRST202"}, None)):
         srv, api = _serve(code, body)

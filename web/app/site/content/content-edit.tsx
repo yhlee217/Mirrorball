@@ -193,7 +193,7 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
       if (!r.ok) return say(j.error || `저장하지 못했어요(${r.status})`);
       say(j.published
         ? `저장했어요 — 1~3분 뒤 ${domain} 에 반영돼요`
-        : `저장했어요 — ${deployReady ? '배포를 돌리지 못해' : '배포 토큰이 없어'} 다음 배포 때 반영돼요`);
+        : `저장했어요 — 보통 10~30분 안에 ${domain} 에 반영돼요(GitHub 가 붐비면 더 걸려요)`);
       router.refresh();
     } catch {
       say('인터넷 연결을 확인해 주세요');
@@ -220,7 +220,7 @@ export default function ContentEdit({ tenantId, siteUrl, initial, view, deployRe
         <div className="pe-hint">
           {en && check.length
             ? `한국어를 고친 칸: ${check.map((k) => EN_KEY_WORD[k]).join(' · ')} — 영어도 확인해 주세요`
-            : `점선 칸을 누르면 바로 고쳐져요 · 저장하면 ${deployReady ? '1~3분 뒤' : '다음 배포 때'} ${domain} 에 반영`}
+            : `점선 칸을 누르면 바로 고쳐져요 · 저장하면 ${deployReady ? '1~3분 뒤' : '10~30분 안에'} ${domain} 에 반영`}
         </div>
       </div>
 

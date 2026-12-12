@@ -127,7 +127,7 @@ export async function POST(request: Request) {
       // 안 쓰게 된 사진은 저장소에서 지운다(손님 페이지는 배포 때 받아 둔 사본을 쓴다). 실패해도 저장은 된 것.
       const gone = photoPaths(old).filter((p) => !now.includes(p));
       if (gone.length) await admin.storage.from(PHOTO_BUCKET).remove(gone).catch(() => null);
-      // 배포를 바로 한 번 — 토큰이 없거나 실패하면 저장만(다음 배포 때 반영). 돌렸으면 그 시각을 남긴다(화면 표시).
+      // 배포를 바로 한 번 — 토큰이 없거나 실패하면 저장만(10분마다 도는 site-content-check 가 알아서 배포). 돌렸으면 그 시각을 남긴다.
       const published = await dispatchDeploy();
       if (published) {
         await auth.from('site_pages').update({ publish_requested_at: new Date().toISOString() }).eq('tenant_id', tid);
