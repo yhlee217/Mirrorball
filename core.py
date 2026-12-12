@@ -152,6 +152,47 @@ def make_description(data: dict, lang: str = "ko") -> str:
     )
 
 
+_WD_KO = "월화수목금토일"
+_WD_EN = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_MON_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def day_label(day: str, lang: str = "ko") -> str:
+    """'12.24(목)' / 'Thu, Dec 24' — 손님 페이지 공지 카드(화면 스크립트)와 같은 모양."""
+    import datetime as _dt
+
+    d = _dt.date.fromisoformat(day)
+    if lang == "en":
+        return f"{_WD_EN[d.weekday()]}, {_MON_EN[d.month - 1]} {d.day}"
+    return f"{d.month}.{d.day}({_WD_KO[d.weekday()]})"
+
+
+def range_label(r: dict, lang: str = "ko") -> str:
+    a, b = r.get("from", ""), r.get("to", "")
+    if a == b:
+        return day_label(a, lang)
+    return f"{day_label(a, lang)}{' – ' if lang == 'en' else ' ~ '}{day_label(b, lang)}"
+
+
+def notice_card(now: dict | None, lang: str = "ko") -> dict | None:
+    """배포 때 읽어 둔 공지 · 휴가(0030 site_public)로 소개 아래 카드를 미리 그린다 — 화면 스크립트를 돌리지 않는 AI 비서 · 검색도
+    보게. 페이지가 열리면 스크립트가 최신으로 갈아끼운다(templates/profile.html.j2 render 와 같은 규칙: 영어판은 휴무만)."""
+    if not isinstance(now, dict):
+        return None
+    en = lang == "en"
+    notices = [] if en else [n for n in (now.get("notices") or []) if isinstance(n, dict)][:3]
+    off = [r for r in (now.get("off") or []) if isinstance(r, dict)][:3]
+    if not notices and not off:
+        return None
+    return {
+        "kicker": "NOTICE" if en else "NOTICE · 공지",
+        "title": notices[0].get("title", "") if notices else ("Closed" if en else "휴무 안내"),
+        "lines": [range_label(r, lang) + ("" if en else " 휴무") for r in off],
+        "body": notices[0].get("body", "") if notices else "",
+        "more": [{"title": n.get("title", ""), "body": n.get("body", "")} for n in notices[1:]],
+    }
+
+
 def _dumps(obj: dict) -> str:
     # </script> 가 JSON 문자열에 섞여도 스크립트 태그가 깨지지 않게 이스케이프
     return json.dumps(obj, ensure_ascii=False, indent=2).replace("</", "<\\/")
@@ -167,6 +208,7 @@ def build_context(data: dict, lang: str = "ko") -> dict:
     ctx = dict(data)
     if data.get("notice_api"):   # 공지 · 휴무(개선 계획 v18) — 손님 페이지가 열릴 때 읽을 곳(build.py notice_api)
         ctx["notice_api_json"] = _dumps({**data["notice_api"], "lang": lang})
+        ctx["notice_card"] = notice_card(data.get("notice_now"), lang)   # 배포 때 읽어 둔 것으로 미리 그린 카드
     if lang == "en" and (data.get("site_url") or "").strip():
         ctx["site_url"] = data["site_url"].strip().rstrip("/") + "/en/"   # 영어판 og:url 은 영어판 주소(build.py en_url 과 같다)
     booking = (data.get("booking_url") or "").strip()

@@ -217,7 +217,21 @@
     <p class="tagline">{{ tagline_html|safe }}</p>
   </header>
   {% if notice_api %}
-  <div id="mb-notice" hidden></div>
+  <div id="mb-notice"{% if not notice_card %} hidden{% endif %}>
+  {% if notice_card %}
+    <div class="ntc">
+      <div class="ntc-k">{{ notice_card.kicker }}</div>
+      <div class="ntc-h">{{ notice_card.title }}</div>
+      {% for l in notice_card.lines %}
+      <div class="ntc-d"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 7.5a2.5 2.5 0 0 1 2.5-2.5h12a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1-2.5 2.5h-12a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>{{ l }}</div>
+      {% endfor %}
+      {% if notice_card.body %}<p class="ntc-b">{{ notice_card.body }}</p>{% endif %}
+      {% for m in notice_card.more %}
+      <div class="ntc-more"><div class="ntc-h2">{{ m.title }}</div>{% if m.body %}<p class="ntc-b">{{ m.body }}</p>{% endif %}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  </div>
   {% endif %}
 
   <div class="cta-row reveal r1">
@@ -559,10 +573,11 @@
       return s;
     }
     function render(d){
-      // 영어판엔 휴무 날짜만(공지는 한국어로 쓴다)
+      // 배포 때 미리 그린 카드를 지금 것으로 갈아끼운다(그사이 바뀌었을 수 있다). 영어판엔 휴무 날짜만(공지는 한국어로 쓴다)
+      while (box.firstChild) box.removeChild(box.firstChild);
       var notices = en ? [] : (d.notices || []).slice(0, 3);
       var off = (d.off || []).slice(0, 3);
-      if (!notices.length && !off.length) return;
+      if (!notices.length && !off.length) { box.hidden = true; return; }
       var card = el('div', 'ntc');
       card.appendChild(el('div', 'ntc-k', en ? 'NOTICE' : 'NOTICE · 공지'));
       card.appendChild(el('div', 'ntc-h', notices.length ? notices[0].title : (en ? 'Closed' : '휴무 안내')));

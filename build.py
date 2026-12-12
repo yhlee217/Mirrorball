@@ -206,6 +206,61 @@ def fetch_photo(api: dict, path: str) -> bytes:
     return body
 
 
+def fetch_site_public(api: dict) -> tuple[bool, object]:
+    """지금 손님 페이지에 보일 공지 · 휴가(0030 site_public, 공개 키) — (읽었나, 값). 못 읽어도 빌드는 계속한다(페이지가 열릴 때
+    다시 읽는다). 배포 때 읽어 두는 건 AI 비서 · 검색처럼 화면 스크립트를 돌리지 않고 읽는 쪽도 공지 · 휴무를 보게 하려는 것."""
+    import urllib.request
+
+    req = urllib.request.Request(
+        api["url"] + "/rest/v1/rpc/site_public",
+        data=json.dumps({"p_slug": api["slug"]}).encode("utf-8"),
+        headers={"apikey": api["key"], "Authorization": "Bearer " + api["key"], "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310 (빌드 환경의 Supabase 주소)
+            return True, json.loads(r.read().decode("utf-8") or "null")
+    except Exception:  # noqa: BLE001
+        return False, None
+
+
+def llms_txt(data: dict) -> str:
+    """AI 비서 · 검색이 읽기 쉬운 요약(llms.txt) — 사람이 보는 페이지와 같은 내용을 글로만. 손님 정보는 없다."""
+    loc = data.get("location") or {}
+    site = (data.get("site_url") or "").strip()
+    name = (data.get("korean_name") or "").replace(" ", "")
+    lines = [f"# {name} ({data.get('display_name', '')}) — {data.get('role', '')} · {data.get('salon', '')}", ""]
+    tag = " ".join((data.get("tagline") or "").split())
+    if tag:
+        lines += [f"> {tag}", ""]
+    if site:
+        lines.append(f"- 웹사이트: {site}" + (f" (English: {site.rstrip('/')}/en/)" if data.get("en") else ""))
+    if data.get("booking_url"):
+        lines.append(f"- 예약: 네이버 예약 {data['booking_url']}")
+    if data.get("instagram"):
+        lines.append(f"- 인스타그램: https://instagram.com/{data['instagram']} (문의는 DM)")
+    if loc.get("address"):
+        lines.append(f"- 주소: {loc['address']}")
+    if loc.get("directions"):
+        lines.append(f"- 찾아오시는 길: {loc['directions']}")
+    now = data.get("notice_now") if isinstance(data.get("notice_now"), dict) else None
+    if now is not None:
+        items = [f"- 휴무: {core.range_label(r, 'ko')}" for r in now.get("off") or []]
+        items += [f"- 공지: {n.get('title', '')}" + (f" — {' '.join(n.get('body', '').split())}" if n.get("body") else "")
+                  for n in now.get("notices") or []]
+        lines += ["", f"## 지금 알림 ({now.get('today', '')} 기준)", *(items or ["- 없음"])]
+    lines += ["", "## 전문 시술"]
+    lines += [f"- {s.get('name', '')}" + (" (시그니처)" if s.get("signature") else "") + (f": {s['desc']}" if s.get("desc") else "")
+              for s in data.get("specialties") or []]
+    if data.get("about"):
+        lines += ["", "## 소개", *[f"- {a}" for a in data["about"]]]
+    if data.get("faq"):
+        lines += ["", "## 자주 묻는 질문"]
+        for f in data["faq"]:
+            lines += [f"### {f.get('q', '')}", f.get("a", ""), ""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def place_photos(data: dict, api: dict | None, out_dir: Path) -> dict:
     """올린 사진을 받아 손님 페이지 안(img/)에 싣고, 템플릿이 쓰는 칸(photo_url · photos · en.photos)을 채운다."""
     photo, photos = data.get("_site_photo"), data.get("_site_photos") or []
@@ -280,8 +335,14 @@ def build_one(path: str, dist: str = "dist") -> dict:
         else:
             notes.append("앱에서 고친 내용 건너뜀 — 빌드 환경에 SUPABASE_URL · SUPABASE_ANON_KEY(공개 키)가 없다(YAML 그대로)")
     api = notice_api(data)
+    notice_raw: tuple[bool, object] | None = None
     if api:
         data = {**data, "notice_api": api}
+        notice_raw = fetch_site_public(api)
+        if notice_raw[0]:
+            data["notice_now"] = notice_raw[1] if isinstance(notice_raw[1], dict) else {}
+        else:
+            notes.append("지금 공지 · 휴무를 못 읽었다 — 손님 페이지가 열릴 때 다시 읽는다")
     elif data.get("notices"):
         notes.append("공지 · 휴무 건너뜀 — 빌드 환경에 SUPABASE_URL · SUPABASE_ANON_KEY(공개 키)가 없다")
     html = core.render(data)
@@ -293,6 +354,10 @@ def build_one(path: str, dist: str = "dist") -> dict:
     if data.get("editable"):   # 앱이 처음 고칠 때 시작점 · 되살리기용(개선 계획 v18 P1)
         (out.parent / "content.json").write_text(
             json.dumps(content_snapshot(data), ensure_ascii=False, indent=1), encoding="utf-8")
+    if notice_raw and notice_raw[0]:   # 배포 때 실린 공지 · 휴무 — 자동 반영(site-content-check)이 DB 와 견준다
+        (out.parent / "notice.json").write_text(json.dumps(notice_raw[1], ensure_ascii=False), encoding="utf-8")
+    if (data.get("site_url") or "").strip():   # AI 비서 · 검색용 요약
+        (out.parent / "llms.txt").write_text(llms_txt(data), encoding="utf-8")
 
     # 상대경로 photo_url(예: assets/x.jpg)이면 designers/ 의 원본을 dist 로 복사.
     warnings = list(warnings)

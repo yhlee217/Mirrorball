@@ -2,7 +2,8 @@ name: site-content-check
 
 # 앱 '내용 고치기'에서 저장한 글 · 사진을 토큰 없이 손님 페이지에 반영한다(12.12 운영자 '알아서 해주면 안 되니?').
 # 10분마다 DB 의 고친 시각(0030 site_content 의 updated_at — 공개 키)과 지금 손님 페이지의 시각(content.json 의
-# updated_at — 배포가 함께 싣는다)을 견줘, 다르면 배포(gh-pages.yml)를 돌린다. 이 저장소의 GITHUB_TOKEN 만 쓴다.
+# updated_at — 배포가 함께 싣는다)을, 지금 보일 공지 · 휴가(site_public)와 페이지에 실린 것(notice.json)을 견줘, 다르면
+# 배포(gh-pages.yml)를 돌린다 — 공지 · 휴무도 페이지 본문에 실어 AI 비서 · 검색이 읽게(12.12). 이 저장소의 GITHUB_TOKEN 만.
 # GitHub 예약은 붐비면 늦게 돈다 — 보통 10~30분, 길면 몇 시간. 앱에 배포 토큰(GITHUB_DEPLOY_TOKEN)을 넣으면 저장 즉시.
 # 건너뛰는 때: 배포가 도는 중 · 15분 안에 배포가 끝났다(손님 페이지 캐시가 따라잡게) · 6시간 안에 배포가 실패했다(실패 메일이
 # 10분마다 쌓이지 않게 — 6시간 뒤 다시 시도).
@@ -40,8 +41,17 @@ jobs:
             -H "Content-Type: application/json" -d "{\"p_slug\":\"$SLUG\"}" | jq -r '.updated_at // ""') \
             || { echo "DB 를 못 읽음 — 다음 확인 때"; exit 0; }
           live=$(curl -sf --max-time 20 "${SITE}content.json?ts=$(date +%s)" | jq -r '.updated_at // ""') || live="?"
-          echo "DB 고친 시각: ${db:-없음} · 손님 페이지: ${live:-없음}"
-          if [ -z "$db" ] || [ "$db" = "$live" ]; then echo "새로 고친 것 없음"; exit 0; fi
+          norm='if type == "object" then del(.today) else . end'
+          now=$(curl -sf --max-time 20 -X POST "$SUPABASE_URL/rest/v1/rpc/site_public" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" -d "{\"p_slug\":\"$SLUG\"}" | jq -cS "$norm") || now="?"
+          shown=$(curl -sf --max-time 20 "${SITE}notice.json?ts=$(date +%s)" | jq -cS "$norm") || shown="!"
+          echo "고친 내용 — DB: ${db:-없음} · 손님 페이지: ${live:-없음}"
+          echo "공지 · 휴무 — 지금: $now · 손님 페이지: $shown"
+          need=""
+          if [ -n "$db" ] && [ "$db" != "$live" ]; then need="내용"; fi
+          if [ "$now" != "?" ] && [ "$now" != "$shown" ]; then need="${need:+$need · }공지 · 휴무"; fi
+          if [ -z "$need" ]; then echo "새로 바뀐 것 없음"; exit 0; fi
           read -r status conclusion created <<< "$(gh api "repos/${{ github.repository }}/actions/workflows/gh-pages.yml/runs?per_page=1" \
             --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.created_at)"')"
           age=$(( $(date +%s) - $(date -d "${created:-1970-01-01T00:00:00Z}" +%s) ))
@@ -51,4 +61,4 @@ jobs:
             echo "6시간 안에 배포가 실패했다 — 6시간 뒤 다시(GitHub → Actions → deploy-github-pages 기록)"; exit 0
           fi
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/gh-pages.yml/dispatches" -f ref="${{ github.ref_name }}"
-          echo "배포를 돌렸다 — 1~3분 뒤 $SITE 에 반영"
+          echo "배포를 돌렸다($need) — 1~3분 뒤 $SITE 에 반영"

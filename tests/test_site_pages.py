@@ -155,7 +155,7 @@ def test_card_sits_under_the_intro_and_draws_text_safely(monkeypatch):
     assert "mb-notice" not in plain and ".ntc{" not in plain                                    # 안 켜면 예전과 같은 HTML
     api = {"url": "https://abc.supabase.co", "key": _jwt("anon"), "slug": "hayewoni"}
     ko, en = core.render({**data, "notice_api": api}), core.render({**data, "notice_api": api}, lang="en")
-    assert ko.index("</header>") < ko.index('<div id="mb-notice" hidden></div>') < ko.index('<div class="cta-row')
+    assert ko.index("</header>") < ko.index('<div id="mb-notice" hidden>') < ko.index('<div class="cta-row')   # 미리 그린 것 없으면 숨김
     cfg = json.loads(re.search(r'<script type="application/json" id="mb-notice-cfg">(.*?)</script>', ko, re.S).group(1))
     assert cfg == {**api, "lang": "ko"}
     assert '"lang": "en"' in en

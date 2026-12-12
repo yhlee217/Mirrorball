@@ -16,7 +16,7 @@
 | 백업 | 같은 맥, 수집 뒤 | 앱에만 있는 데이터(메모 · 노쇼 표시 · 연락 기록 등)를 암호화해 주 1회 — **수집과 함께 쉼**(11.23). 따로 돌리려면 맥에서 `.venv/bin/python worker/backup.py` |
 | 매일 감시 | GitHub Actions `sync-health`, 매일 10시쯤(GitHub 사정으로 늦을 수 있다) | 수집 지연(일요일 수집이 빠지면 월요일부터 · 8일) · 백업 · 화면 오류 · DB 용량(400MB 넘음) · 손님용 프로필(hayewoni.com 이 안 열림 · 인증서나 도메인 만료 14일 안 — 30일 안이면 알림만)은 실패(메일), 화면 속도 · 매장별 사용은 출력만. **수집 쉼(`COLLECT_PAUSED`) 동안엔 수집 · 백업 지연은 알림만**(11.23~) |
 | DB 깨어 있게 | GitHub Actions `keepalive`, 매달 1일 · 15일 | 예약 워크플로(매일 감시 · 취약점 점검 · 이것)를 다시 켠다(v17 P1) — GitHub 은 공개 저장소에 60일 활동이 없으면 예약을 끄고, 감시가 꺼지면 Supabase 무료가 7일 뒤 멈춘다. 12.1 첫 실행 성공(세 워크플로 모두 켜짐). 켜기가 60일을 다시 세는지는 2027-01-10 확인. 꺼져 있으면 GitHub → Actions → 해당 워크플로 → Enable workflow |
-| 손님 페이지 자동 반영 | GitHub Actions `site-content-check`, 10분마다 | 앱에서 고친 글 · 사진이 hayewoni.com 에 아직 안 나갔으면(DB 의 고친 시각 ↔ content.json) 배포를 돌린다. 배포 중 · 방금 배포 · 6시간 안 실패면 건너뛴다. keepalive 가 함께 켠다 |
+| 손님 페이지 자동 반영 | GitHub Actions `site-content-check`, 10분마다 | 앱에서 고친 글 · 사진, 공지 · 휴무가 hayewoni.com 본문에 아직 안 나갔으면(DB ↔ content.json · notice.json) 배포를 돌린다 — 공지 · 휴무도 본문 · `llms.txt` · 구조화 데이터에 실려 AI 비서(뮤즈 등) · 검색이 읽는다. 배포 중 · 방금 배포 · 6시간 안 실패면 건너뛴다. keepalive 가 함께 켠다 |
 | 자동 검증 | GitHub Actions `test`, 푸시마다 | 타입 검사 + 테스트. 빨갛게 끝나면 메일 |
 | 취약점 점검 | GitHub Actions `deps-audit`, 매주 월요일 10시 30분 | 운영 의존성에 받아들이지 않은 높음 · 심각이 있으면 메일(`scripts/deps_audit.py`) |
 | 열쇠 한 부 | 운영자 비밀번호 관리자 | `MIRRORBALL_KEK` — 맥 밖에서 다시 읽을 수 있는 유일한 사본(Cloudflare · GitHub 는 넣기만 된다). 맥이 없어져도 이것으로 되살린다(§6) |

@@ -57,13 +57,21 @@ def fakebin(tmp_path):
     return b
 
 
-def _run(fakebin: Path, db: str | None, live: str | None, last: str, db_fails: bool = False):
-    """db/live: updated_at(None 이면 칸 없음). last: '상태 결론 시각'. 돌린 배포 요청은 calls 파일에 남는다."""
+NOW = {"today": "2026-12-12", "notices": [], "off": [{"from": "2026-12-24", "to": "2026-12-26"}]}
+
+
+def _run(fakebin: Path, db: str | None, live: str | None, last: str, db_fails: bool = False,
+         pub: object = NOW, shown: object = NOW, pub_fails: bool = False, shown_missing: bool = False):
+    """db/live: updated_at(None 이면 칸 없음). pub/shown: 지금 공지 · 휴가 / 페이지에 실린 것. last: '상태 결론 시각'.
+    돌린 배포 요청은 calls 파일에 남는다."""
     calls = fakebin.parent / "calls"
+    shown_json = json.dumps({**shown, "today": "2026-12-01"} if isinstance(shown, dict) else shown, ensure_ascii=False)
     (fakebin / "curl").write_text(f"""#!/bin/bash
 for a in "$@"; do case "$a" in
   *rpc/site_content*) {"exit 22" if db_fails else "true"}; echo '{json.dumps({"content": {}, "updated_at": db})}'; exit 0;;
+  *rpc/site_public*) {"exit 22" if pub_fails else "true"}; echo '{json.dumps(pub, ensure_ascii=False)}'; exit 0;;
   *content.json*) echo '{json.dumps({"tagline": "x", **({"updated_at": live} if live is not None else {})})}'; exit 0;;
+  *notice.json*) {"exit 22" if shown_missing else "true"}; echo '{shown_json}'; exit 0;;
 esac; done
 exit 7
 """)
@@ -85,8 +93,8 @@ T1, T0 = "2026-12-12T05:00:00+00:00", "2026-12-05T14:31:05+00:00"
 
 
 @pytest.mark.parametrize("db, live, last, word, deploys", [
-    (None, None, f"completed success {_iso(120)}", "새로 고친 것 없음", 0),                  # 앱에서 고친 적 없음
-    (T1, T1, f"completed success {_iso(120)}", "새로 고친 것 없음", 0),                       # 이미 나감
+    (None, None, f"completed success {_iso(120)}", "새로 바뀐 것 없음", 0),                  # 앱에서 고친 적 없음
+    (T1, T1, f"completed success {_iso(120)}", "새로 바뀐 것 없음", 0),                       # 이미 나감
     (T1, T0, f"completed success {_iso(120)}", "배포를 돌렸다", 1),                           # 새로 고침 → 배포
     (T1, None, f"completed success {_iso(120)}", "배포를 돌렸다", 1),                         # 예전 페이지(시각 없음)도
     (T1, T0, f"in_progress null {_iso(1)}", "배포가 도는 중", 0),
@@ -100,6 +108,20 @@ def test_decides_when_to_deploy(fakebin, db, live, last, word, deploys):
     assert len(sent) == deploys
     if deploys:
         assert sent[0] == "api -X POST repos/yhlee217/Mirrorball/actions/workflows/gh-pages.yml/dispatches -f ref=main"
+
+
+@pytest.mark.parametrize("kw, word, deploys", [
+    ({"pub": {**NOW, "notices": [{"title": "연말 휴무 안내", "body": "", "from": "2026-12-12", "until": "2026-12-26"}]}},
+     "배포를 돌렸다(공지 · 휴무)", 1),                                                       # 공지가 새로 생김
+    ({"pub": {**NOW, "off": []}}, "배포를 돌렸다(공지 · 휴무)", 1),                            # 휴가가 끝나 내려감
+    ({"shown_missing": True}, "배포를 돌렸다(공지 · 휴무)", 1),                                # 예전 페이지(notice.json 없음)
+    ({"pub_fails": True}, "새로 바뀐 것 없음", 0),                                             # 공지를 못 읽으면 건드리지 않는다
+    ({}, "새로 바뀐 것 없음", 0),                                                              # 날짜(today)만 달라도 같다
+])
+def test_notice_changes_also_redeploy(fakebin, kw, word, deploys):
+    code, out, sent = _run(fakebin, T1, T1, f"completed success {_iso(120)}", **kw)
+    assert code == 0 and word in out, out
+    assert len(sent) == deploys
 
 
 def test_unreadable_db_is_not_a_failure(fakebin):
