@@ -148,6 +148,7 @@ def test_build_puts_the_db_time_into_content_json(tmp_path, monkeypatch):
 
 def test_app_says_it_will_be_reflected_automatically():
     edit = (ROOT / "web" / "app" / "site" / "content" / "content-edit.tsx").read_text(encoding="utf-8")
-    assert "보통 10~30분 안에" in edit and "다음 배포 때" not in edit
+    # 12.12 실측: 이 저장소의 GitHub 예약은 하루 14시간쯤 늦게 돈다(sync-health 01:07 → 15~16시 UTC) — '10~30분'은 거짓말
+    assert "늦으면 반나절" in edit and "10~30분" not in edit and "다음 배포 때" not in edit
     mgr = (ROOT / "web" / "app" / "site" / "site-manager.tsx").read_text(encoding="utf-8")
-    assert "10~30분 안에 자동 반영" in mgr
+    assert "GitHub 가 알아서 반영(늦으면 반나절)" in mgr
