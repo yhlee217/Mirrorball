@@ -9,7 +9,7 @@ import { kstNow } from '@/lib/kst';
 import type { Notice } from '@/lib/site';
 import { BackButton } from '@/components/back-button';
 import { ScreenReady } from '@/components/screen-timer';
-import SiteManager from './site-manager';
+import SiteManager, { type Connector } from './site-manager';
 
 /**
  * 손님 페이지 관리(개선 계획 v18 — 관리 화면 C안 '미리보기 중심', 12.5 운영자 선택).
@@ -44,7 +44,7 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
   });
-  const [{ data: notices }, { data: tenants }] = await Promise.all([
+  const [{ data: notices }, { data: tenants }, conn] = await Promise.all([
     supabase
       .from('site_notices')
       .select('id,title,body,show_from,show_until')
@@ -54,6 +54,13 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
       .from('tenants')
       .select('id,slug,salon_name,designer_name,settings')
       .in('id', pages.map((p) => p.tenant_id)),
+    // AI 비서 연결(0032) — 이 계정에게 보이는 연결만(RLS). 표가 없으면(0032 전) null — 화면이 '준비 중'.
+    supabase
+      .from('site_connector_keys')
+      .select('id,label,created_at,last_used_at')
+      .eq('tenant_id', page.tenant_id)
+      .is('revoked_at', null)
+      .order('created_at', { ascending: true }),
   ]);
   const ts = (tenants as TenantRow[] | null) ?? [];
   const t = ts.find((x) => x.id === page.tenant_id);
@@ -95,6 +102,7 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
             deployReady: !!process.env.GITHUB_DEPLOY_TOKEN,
           }}
           dmText={dmText}
+          connectors={conn.error ? null : ((conn.data as Connector[] | null) ?? [])}
           sites={pages.length > 1 ? pages.map((p) => ({
             tenant_id: p.tenant_id,
             label: ts.find((x) => x.id === p.tenant_id)?.salon_name ?? p.site_url,

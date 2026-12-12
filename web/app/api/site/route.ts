@@ -7,6 +7,7 @@ import { cleanOffDates } from '@/lib/settings';
 import { cleanNotice, isDay } from '@/lib/site';
 import { PHOTO_BUCKET, cleanContent, photoPaths, type SiteContent } from '@/lib/site-content';
 import { dispatchDeploy } from '@/lib/site-deploy';
+import { CONNECTORS_MAX, newConnectorKey, sha256hex } from '@/lib/connector-key';
 
 /**
  * 손님 페이지 관리(개선 계획 v18) — 공지 쓰기 · 고치기 · 지우기, 휴무 넣기 · 빼기, 휴무 알리기 스위치, 내용 고치기(P1 —
@@ -28,6 +29,7 @@ type Body = {
   to?: string;
   show?: boolean;
   content?: unknown;
+  label?: string;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -133,6 +135,35 @@ export async function POST(request: Request) {
         await auth.from('site_pages').update({ publish_requested_at: new Date().toISOString() }).eq('tenant_id', tid);
       }
       return NextResponse.json({ ok: true, published });
+    }
+    case 'connector.create': {
+      // AI 비서 연결(0032) — 열쇠는 여기서 한 번만 돌려주고 DB 엔 해시만. 이 매장 손님 페이지가 보이는 계정만(위에서 확인).
+      const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+        auth: { persistSession: false },
+      });
+      const { count, error: cErr } = await admin.from('site_connector_keys').select('id', { count: 'exact', head: true })
+        .eq('tenant_id', tid).is('revoked_at', null);
+      if (cErr) return NextResponse.json({ error: '아직 준비 중이에요(SQL 0032)' }, { status: 500 });
+      if ((count ?? 0) >= CONNECTORS_MAX) {
+        return NextResponse.json({ error: `연결은 ${CONNECTORS_MAX}개까지예요 — 안 쓰는 연결을 끊어 주세요` }, { status: 400 });
+      }
+      const key = newConnectorKey();
+      const label = typeof b.label === 'string' ? b.label.trim().slice(0, 40) : '';
+      const { data, error } = await admin.from('site_connector_keys')
+        .insert({ tenant_id: tid, key_hash: await sha256hex(key), label, created_by: user.id }).select('id');
+      if (error || !data?.length) return NextResponse.json({ error: '연결 주소를 만들지 못했어요' }, { status: 500 });
+      return NextResponse.json({ ok: true, id: (data[0] as { id: string }).id, key });
+    }
+    case 'connector.revoke': {
+      const id = typeof b.id === 'string' && UUID.test(b.id) ? b.id : null;
+      if (!id) return NextResponse.json({ error: 'id' }, { status: 400 });
+      const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+        auth: { persistSession: false },
+      });
+      const { error } = await admin.from('site_connector_keys').update({ revoked_at: new Date().toISOString() })
+        .eq('id', id).eq('tenant_id', tid).is('revoked_at', null);
+      if (error) return NextResponse.json({ error: '끊지 못했어요' }, { status: 500 });
+      return NextResponse.json({ ok: true });
     }
     default:
       return NextResponse.json({ error: 'action' }, { status: 400 });

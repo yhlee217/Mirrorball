@@ -681,6 +681,13 @@ a.site-act{text-decoration:none}
 .site-dm-pv summary{font-size:12.5px;font-weight:700;color:var(--accent);cursor:pointer;padding:6px 0}
 .site-dm-pv pre{white-space:pre-wrap;word-break:keep-all;font-family:inherit;font-size:12px;line-height:1.55;color:var(--ink);
   background:var(--soft);border-radius:10px;padding:10px 12px;margin:4px 0 0;max-height:260px;overflow:auto}
+.site-key{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.site-key-l{font-size:12px;font-weight:800;color:var(--gold-ink);margin-bottom:6px}
+.site-key code{display:block;font-size:12px;line-height:1.5;word-break:break-all;background:var(--soft);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.site-key-how{margin:10px 0 0;padding-left:18px;font-size:12.5px;line-height:1.6;color:var(--ink)}
+.site-key-new{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px;align-items:center}
+.card .site-key-new input{margin:0;padding:9px 10px}
+.site-key-new .btn{padding:10px 12px}
 .site-sw .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ── 12. 공개 소개 (/p/[slug]) — 손님이 보는 유일한 화면 ──────────────────── */

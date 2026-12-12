@@ -30,7 +30,11 @@ type Props = {
   content: { updatedAt: string | null; publishAt: string | null; enCheck: number; deployReady: boolean };
   /** 인스타 DM AI 답변용 정보 — 손님 페이지의 llms.txt(못 읽으면 null) */
   dmText: string | null;
+  /** AI 비서 연결(0032) — 끊지 않은 연결. null 이면 아직 준비 전(SQL 0032) */
+  connectors: Connector[] | null;
 };
+
+export type Connector = { id: string; label: string; created_at: string; last_used_at: string | null };
 
 
 type Mode = null | { kind: 'notice'; editing: Notice | null } | { kind: 'off' };
@@ -79,6 +83,9 @@ export default function SiteManager(p: Props) {
   const [body, setBody] = useState('');
   const [from, setFrom] = useState(p.today);
   const [until, setUntil] = useState(addDays(p.today, 7));
+  // AI 비서 연결 — 새로 만든 주소는 이 화면에서 한 번만 보인다
+  const [connLabel, setConnLabel] = useState('');
+  const [newUrl, setNewUrl] = useState('');
   // 휴무 입력
   const [offFrom, setOffFrom] = useState('');
   const [offTo, setOffTo] = useState('');
@@ -149,6 +156,34 @@ export default function SiteManager(p: Props) {
     } catch {
       say('복사하지 못했어요 — 아래 내용을 길게 눌러 복사해 주세요');
     }
+  };
+  const createConnector = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch('/api/site', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'connector.create', tenant_id: p.tenantId, label: connLabel }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { error?: string; key?: string };
+      if (!r.ok || !j.key) return say(j.error || `만들지 못했어요(${r.status})`);
+      setNewUrl(`${window.location.origin}/api/mcp/${j.key}`);
+      setConnLabel('');
+      router.refresh();
+    } catch {
+      say('인터넷 연결을 확인해 주세요');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const revokeConnector = async (c: Connector) => {
+    if (!window.confirm(`'${c.label || 'AI 비서'}' 연결을 끊을까요? 그 비서는 더는 공지 · 휴무를 바꾸지 못해요`)) return;
+    setBusy(true);
+    const r = await post({ action: 'connector.revoke', tenant_id: p.tenantId, id: c.id });
+    setBusy(false);
+    if (!r.ok) return say(r.error || '끊지 못했어요');
+    say('연결을 끊었어요');
+    router.refresh();
   };
   const toggleOff = async () => {
     const next = !showOff;
@@ -332,6 +367,49 @@ export default function SiteManager(p: Props) {
             </>
           ) : (
             <div className="crit-hint">손님 페이지 요약(llms.txt)을 아직 못 읽었어요 — 다음 배포 뒤 다시 열어 주세요.</div>
+          )}
+        </div>
+      </div>
+
+      {/* AI 비서 연결(MCP, 12.12 '뮤즈와 연동' 3번) — 공지 · 휴무만 말로 맡긴다. 손님 정보는 연결되지 않는다 */}
+      <div className="card site-ai">
+        <div className="ch">AI 비서 연결</div>
+        <div className="site-dm-in">
+          <p className="note" style={{ marginTop: 0 }}>
+            뮤즈 · Claude 같은 AI 비서에게 &ldquo;다음 주 화요일 휴무 넣어줘&rdquo;, &ldquo;연말 공지 올려줘&rdquo;처럼 말로 맡길 수 있어요.
+            비서가 다룰 수 있는 건 손님 페이지의 <b>공지 · 휴무뿐</b>이에요 — 손님 정보 · 통계는 연결되지 않아요.
+          </p>
+          {p.connectors === null ? (
+            <div className="crit-hint">준비 중이에요 — 운영자가 SQL 0032 를 실행하면 쓸 수 있어요</div>
+          ) : (
+            <>
+              {p.connectors.map((c) => (
+                <div className="off-r" key={c.id}>
+                  <span>{c.label || 'AI 비서'} · {stamp(c.created_at)} 연결{c.last_used_at ? ` · 마지막 사용 ${stamp(c.last_used_at)}` : ' · 아직 안 씀'}</span>
+                  <button type="button" className="off-x" onClick={() => revokeConnector(c)} disabled={busy}>끊기</button>
+                </div>
+              ))}
+              {newUrl ? (
+                <div className="site-key">
+                  <div className="site-key-l">새 연결 주소 — 지금 한 번만 보여요</div>
+                  <code>{newUrl}</code>
+                  <div className="row2">
+                    <button type="button" className="btn" onClick={() => copy(newUrl, '연결 주소를 복사했어요')}>주소 복사</button>
+                    <button type="button" className="btn ghost" onClick={() => setNewUrl('')}>닫기</button>
+                  </div>
+                  <ol className="site-key-how">
+                    <li><b>뮤즈</b>: 설정 → 커넥터 → 직접 추가(사용자 지정) → 이 주소 붙여넣기</li>
+                    <li><b>Claude</b>: 설정 → 커넥터 → 사용자 지정 커넥터 추가 → 이 주소 붙여넣기</li>
+                  </ol>
+                  <div className="crit-hint">비밀번호처럼 다뤄 주세요 — 이 주소를 아는 사람은 공지 · 휴무를 바꿀 수 있어요. 새어 나갔으면 위에서 &lsquo;끊기&rsquo;.</div>
+                </div>
+              ) : (
+                <div className="site-key-new">
+                  <input value={connLabel} maxLength={40} onChange={(e) => setConnLabel(e.target.value)} placeholder="이름(예: 뮤즈, Claude)" aria-label="연결 이름" />
+                  <button type="button" className="btn" onClick={createConnector} disabled={busy}>연결 주소 만들기</button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
